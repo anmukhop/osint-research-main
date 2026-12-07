@@ -17,7 +17,7 @@ Endpoints:
 """
 from django.contrib import admin
 from django.urls import path, include
-from researcher import views
+from researcher import views, teammate_views
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -46,6 +46,18 @@ urlpatterns = [
     path('workspace/q/<int:query_id>/', views.workspace_query_detail, name='workspace_query_detail'),
     path('notifications/', views.notifications_list, name='notifications_list'),
     path('notifications/<int:notif_id>/read/', views.notification_mark_read, name='notification_mark_read'),
+
+    # AI teammate (#81). Researcher pages are localhost only.
+    path('researcher/', teammate_views.researcher_console, name='researcher_console'),
+    path('researcher/teams/<int:team_id>/goal/', teammate_views.researcher_team_goal, name='researcher_team_goal'),
+    path('researcher/teams/<int:team_id>/start/', teammate_views.researcher_start, name='researcher_start'),
+    path('researcher/teams/<int:team_id>/stop/', teammate_views.researcher_stop, name='researcher_stop'),
+    path('researcher/sessions/<int:session_id>/log/', teammate_views.researcher_session_log, name='researcher_session_log'),
+    path('teammate/state/', teammate_views.teammate_state, name='teammate_state'),
+    path('teammate/banners/<int:banner_id>/react/', teammate_views.teammate_react, name='teammate_react'),
+    path('teammate/runs/open/', teammate_views.teammate_run_open, name='teammate_run_open'),
+    path('teammate/doc/', teammate_views.teammate_doc, name='teammate_doc'),
+    path('teammate/doc/add-run/', teammate_views.teammate_doc_add_run, name='teammate_doc_add_run'),
 
     # Browser extension API — CSRF exempt, session-cookie authenticated
     path('api/extension/status/', views.extension_status, name='extension_status'),

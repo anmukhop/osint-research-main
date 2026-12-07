@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI teammate log</title>
+  <style>
+    :root { --bg:#080c14; --card:#111927; --border:#1e2d4a; --text:#e4e9f1; --sec:#7a8baa; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui,-apple-system,'Segoe UI',sans-serif; background:var(--bg); color:var(--text); }
+    main { max-width: 1100px; margin: 0 auto; padding: 1.5rem 16px 3rem; }
+    h1 { font-size: 1.3rem; margin: 0 0 0.3rem; }
+    h2 { font-size: 1rem; margin: 1.5rem 0 0.5rem; }
+    .sub { color: var(--sec); font-size: 0.85rem; }
+    a { color: #6b93ff; }
+    pre { white-space: pre-wrap; background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 0.75rem; font-size: 0.8rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    td, th { text-align: left; vertical-align: top; padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--border); }
+    td.kind { font-family: monospace; color: var(--sec); white-space: nowrap; }
+    td.text { white-space: pre-wrap; word-break: break-word; }
+    .wrap { overflow-x: auto; }
+  </style>
+</head>
+<body>
+<main>
+  <a href="{% url 'researcher_console' %}">← Researcher controls</a>
+  <h1>{{ session.team.name }}: session {{ session.id }} (Context {{ session.condition|upper }})</h1>
+  <div class="sub">{{ session.started_at|date:"M j, H:i:s" }} – {% if session.ended_at %}{{ session.ended_at|time:"H:i:s" }}{% else %}running{% endif %}
+    · threshold {{ session.threshold }} · model {{ session.model_name }} · commit <code>{{ session.git_commit }}</code>
+    · <a href="?format=json">JSON export</a></div>
+
+  <h2>Team final results</h2>
+  <pre>{% if doc %}{{ doc.text|default:"(empty)" }}{% else %}(no doc){% endif %}</pre>
+  {% if doc_spans %}
+  <h3>AI-sourced passages (researchers only)</h3>
+  <div class="wrap"><table>
+    <tr><th>run</th><th>how</th><th>by</th><th>time</th><th>still in final?</th><th>passage</th></tr>
+    {% for p in doc_spans %}
+    <tr><td>{{ p.source_run }}</td><td>{{ p.how }}</td><td>{{ p.by }}</td><td>{{ p.at|slice:"11:19" }}</td>
+      <td>{% if p.still_in_final %}yes ({{ p.match }}){% else %}no{% endif %}</td><td class="text">{{ p.passage }}</td></tr>
+    {% endfor %}
+  </table></div>
+  {% endif %}
+
+  <h2>Banners</h2>
+  <div class="wrap"><table>
+    <tr><th>#</th><th>time</th><th>run</th><th>text</th><th>conf.</th><th>clicks</th><th>opens</th><th>end-of-session review</th></tr>
+    {% for b in banners %}
+    <tr><td>{{ b.id }}</td><td>{{ b.created_at|time:"H:i:s" }}</td><td>{{ b.query_id|default:"–" }}</td>
+      <td class="text">{{ b.text }}</td><td>{{ b.confidence }}</td>
+      <td>{% for r in b.reactions.all %}{{ r.user.username }}: {{ r.get_action_display }}<br>{% empty %}none{% endfor %}{% if b.replaced_at %}<br>(replaced {{ b.replaced_at|time:"H:i:s" }}){% endif %}</td>
+      <td>{% for o in b.opens.all %}{{ o.user.username }} ({{ o.get_source_display }}, {{ o.created_at|time:"H:i:s" }})<br>{% empty %}none{% endfor %}</td>
+      <td>{% if not b.llm_judged_at %}{% if session.ended_at %}pending{% else %}after the session ends{% endif %}{% else %}acted on: {{ b.llm_acted_on|yesno:"yes,no,?" }} · impact: {{ b.llm_impact|default:"?" }}<br>{{ b.llm_acted_on_reason }}{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="8">No banners.</td></tr>{% endfor %}
+  </table></div>
+
+  {% if session.summary %}<h2>Current compacted summary</h2><pre>{{ session.summary }}</pre>{% endif %}
+
+  <h2>Full log (never summarized)</h2>
+  <div class="wrap"><table>
+    {% for e in entries %}
+    <tr><td class="kind">{{ e.created_at|time:"H:i:s" }}</td><td class="kind">{{ e.kind }}</td><td class="text">{{ e.text }}</td></tr>
+    {% endfor %}
+  </table></div>
+</main>
+</body>
+</html>

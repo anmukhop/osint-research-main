@@ -94,7 +94,7 @@ function renderStatus(status) {
     captureStatus.className = "value on";
     statusDot.className = "header-dot active";
   } else {
-    captureStatus.textContent = "OFF — toggle on the web app";
+    captureStatus.textContent = "OFF — the researcher turns it on";
     captureStatus.className = "value off";
     statusDot.className = "header-dot inactive";
   }

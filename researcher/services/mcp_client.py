@@ -727,7 +727,7 @@ RULES FOR WHEN NO TOOL FITS:
 - Do NOT fabricate results. Do NOT guess. Do NOT call an unrelated tool as a consolation.
 
 RULES FOR THE FINAL ANSWER:
-- Be concise and factual.
+- Be concise and factual. Keep it short by default: at most about 150 words, in plain everyday words, unless the user asks for a full write-up, a table of everything, or more detail (Micah, Dec 7: "answer concisely" still got ~350 words).
 - Only report data actually present in the tool results.
 - Do NOT invent URLs, profile links, counts, dates, or identifiers.
 - Do NOT include "Key Insights" or "Recommended Next Steps" sections.
@@ -781,9 +781,22 @@ RULES FOR THE FINAL ANSWER:
         user_query: str,
         progress_callback: Optional[Callable[[ProgressUpdate], None]] = None,
         history: Optional[list[dict]] = None,
+        extra_system: Optional[str] = None,
+        exclude_tools: Optional[frozenset] = None,
+        extra_tools: Optional[list[dict]] = None,
+        extra_tool_handler: Optional[Callable[[str, dict], Any]] = None,
     ) -> QueryResult:
         """
         Process a natural language query using Claude and MCP tools.
+
+        `extra_tools` / `extra_tool_handler`: platform tools that are not MCP
+        tools (e.g. writing to the Team final results doc, #81 Dec 7). The
+        handler is called as handler(name, args) and returns the result.
+
+        `extra_system` is appended to the planner's system prompt; the AI
+        teammate uses it to share its memory with the query agent (#81).
+        `exclude_tools` hides tools for this one query (the AI teammate's own
+        runs are passive only: no LIVE_CONTACT_TOOLS, Dec 3 spec).
 
         Agentic loop: Claude may call zero or more tools across multiple turns.
         Terminates when Claude responds with text only, when MAX_AGENT_TURNS
@@ -823,6 +836,11 @@ RULES FOR THE FINAL ANSWER:
                 emit_progress("parsing", "Analyzing your query...", progress=5)
 
                 tools = self.get_tools_for_claude()
+                if exclude_tools:
+                    tools = [t for t in tools if t["name"] not in exclude_tools]
+                extra_names = {t["name"] for t in (extra_tools or [])}
+                if extra_tools and extra_tool_handler:
+                    tools = tools + list(extra_tools)
                 messages: list[dict] = list(history) if history else []
                 messages.append({"role": "user", "content": user_query})
 
@@ -849,7 +867,7 @@ RULES FOR THE FINAL ANSWER:
                         self.llm.create,
                         tier="main",
                         max_tokens=2048,
-                        system=self._planner_system_prompt(tools),
+                        system=self._planner_system_prompt(tools) + ("\n\n" + extra_system if extra_system else ""),
                         tools=tools,
                         messages=messages,
                     )
@@ -877,7 +895,7 @@ RULES FOR THE FINAL ANSWER:
                     for tu in tool_uses:
                         tool_name = tu.name
                         tool_args = tu.input or {}
-                        server_name = self.get_server_for_tool(tool_name)
+                        server_name = "platform" if tool_name in extra_names else self.get_server_for_tool(tool_name)
 
                         emit_progress(
                             "tool_call",
@@ -905,6 +923,14 @@ RULES FOR THE FINAL ANSWER:
                         # parsed if the call threw. Used twice: the initial
                         # attempt and the post-backup-swap retry.
                         async def _invoke_and_parse():
+                            if tool_name in extra_names and extra_tool_handler:
+                                try:
+                                    _res = await asyncio.to_thread(extra_tool_handler, tool_name, tool_args)
+                                    return _res, False, None, None
+                                except Exception as _exc:
+                                    return None, True, f"{tool_name} failed: {_exc}", _exc
+                            if exclude_tools and tool_name in exclude_tools:
+                                return None, True, f"Tool '{tool_name}' is not available for this run", None
                             try:
                                 if (
                                     server_name == "shodan"

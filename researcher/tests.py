@@ -708,7 +708,7 @@ class QueryApprovalAndCancellationTests(TestCase):
         self.assertNotContains(response, "railway.app")
         self.assertContains(response, "detailPane")
         self.assertContains(response, "workspace-query-data")
-        self.assertContains(response, "Team Context")
+        self.assertContains(response, "AI teammate")  # replaced Team Context (#81)
 
     def test_parse_query_returns_brief_multi_tool_plan(self):
         class FakeMessages:

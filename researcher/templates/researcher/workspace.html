@@ -35,11 +35,12 @@
       -webkit-font-smoothing: antialiased;
     }
 
-    /* ---- Three-column workspace layout ---- */
+    /* ---- Two-column workspace layout (Dec 3: the right-hand AI pane is gone;
+       the left pane has Recent searches | Team final results tabs) ---- */
     .page {
       display: grid;
-      grid-template-columns: 330px minmax(0, 1fr) 380px;
-      grid-template-rows: auto 1fr;
+      grid-template-columns: 420px minmax(0, 1fr);
+      grid-template-rows: auto auto 1fr;  /* top bar, AI teammate banner, columns */
       min-height: 100vh;
     }
 
@@ -114,7 +115,39 @@
       font-size: 0.9375rem; margin-bottom: 0.5rem; line-height: 1.4;
       overflow-wrap: anywhere; word-break: break-word;
       hyphens: auto; -webkit-hyphens: auto;
+      /* Long pasted queries show at most 5 lines in the list (#81 test, Nov 24). */
+      display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5;
+      overflow: hidden;
     }
+    /* Follow-up threads (#81 test, Nov 24): each turn under the last. */
+    /* Threads as a chat (Micah, Dec 7): the question is a bubble on the right,
+       the agent's answer a card on the left. */
+    .thread-turn { display: flex; flex-direction: column; gap: 0.6rem; margin-bottom: 1.5rem; }
+    .bubble-q {
+      align-self: flex-end; max-width: 78%; background: #1b2b4d; border: 1px solid #2a4170;
+      border-radius: 14px 14px 4px 14px; padding: 0.6rem 0.9rem;
+    }
+    .bubble-a {
+      align-self: stretch; background: var(--bg-elevated); border: 1px solid var(--border);
+      border-radius: 14px 14px 14px 4px; padding: 0.8rem 1rem;
+    }
+    .thread-turn.current .bubble-a { border-color: #2a4170; }
+    .bubble-head { font-size: 0.78rem; color: var(--text-sec); margin-bottom: 0.3rem; display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+    .bubble-head .who { color: var(--accent-bright); font-weight: 600; }
+    .thread-q { line-height: 1.45; overflow-wrap: anywhere; white-space: pre-wrap;
+      display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 8; overflow: hidden; }
+    .thread-q.expanded { display: block; }
+    .bubble-a .summary-md > :first-child { margin-top: 0; }
+    .bubble-a .summary-md p { margin: 0.45rem 0; }
+    .bubble-a .summary-md ul, .bubble-a .summary-md ol { padding-left: 1.4rem; margin: 0.35rem 0 0.6rem; }
+    .bubble-a .summary-md li { margin: 0.15rem 0; }
+    .bubble-a .query-info {
+      background: none; border: none; padding: 0; margin: 0 0 0.4rem;
+      font-size: 0.78rem; color: var(--text-muted);
+    }
+    .thread-more summary { cursor: pointer; color: var(--text-sec); font-size: 0.85rem; margin-top: 0.5rem; }
+    .thread-pending .thread-q { color: var(--text-sec); }
+    #threadLive:empty { display: none; }
     .query-row .qmeta {
       font-size: 0.775rem; color: var(--text-sec);
       display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center;
@@ -492,10 +525,68 @@
       .history-col { border-right: none; }
       .detail-col { border-top: 1px solid var(--border); }
     }
+
+    /* ---- AI teammate (#81) ---- */
+    .ai-banner {
+      grid-column: 1 / -1;
+      display: flex; gap: 1rem; align-items: center; justify-content: space-between;
+      padding: 0.85rem 1.75rem;
+      background: rgba(59,108,246,0.12);
+      border-bottom: 1px solid var(--accent);
+    }
+    .ai-banner[hidden] { display: block; height: 0; padding: 0; border: 0; overflow: hidden; }
+    .ai-banner-label { font-size: 0.75rem; font-weight: 600; color: var(--accent-bright); text-transform: uppercase; letter-spacing: 0.04em; }
+    .ai-banner-label span { text-transform: none; font-weight: 400; color: var(--text-sec); letter-spacing: 0; }
+    .ai-banner-text { margin-top: 0.2rem; line-height: 1.4; }
+    .ai-banner-actions { display: flex; gap: 0.5rem; flex-shrink: 0; }
+    .ai-banner-actions button {
+      font: inherit; font-size: 0.85rem; padding: 0.4rem 0.9rem; border-radius: 6px; cursor: pointer;
+      border: 1px solid var(--border); background: var(--bg-elevated); color: var(--text);
+    }
+    .ai-banner-actions .ai-accept { border-color: var(--success); color: var(--success); }
+    .ai-banner-actions .ai-open { border-color: var(--accent); color: var(--accent-bright); }
+    .ai-banner-actions .ai-add { border-color: var(--success); color: var(--success); }
+
+    /* ---- Left pane tabs (Dec 3) ---- */
+    .history-col { display: flex; flex-direction: column; }
+    .left-tabs { display: flex; gap: 0.25rem; margin-bottom: 1rem; border-bottom: 1px solid var(--border); }
+    .left-tab {
+      font: inherit; font-family: var(--mono); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em;
+      background: none; border: none; border-bottom: 2px solid transparent; color: var(--text-sec);
+      padding: 0.5rem 0.75rem; cursor: pointer; margin-bottom: -1px;
+    }
+    .left-tab.active { color: var(--text); border-bottom-color: var(--accent-bright); }
+    #docPanel { display: flex; flex-direction: column; flex: 1; min-height: 60vh; }
+    .left-panel[hidden], #docPanel[hidden] { display: none; }
+    .doc-text {
+      flex: 1; width: 100%; min-height: 55vh; resize: vertical; font: inherit; font-size: 0.92rem; line-height: 1.5;
+      padding: 0.85rem 1rem; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--bg-card); color: var(--text);
+    }
+    .doc-text:focus { outline: none; border-color: var(--accent); }
+    .doc-status { font-size: 0.78rem; color: var(--text-sec); margin-top: 0.4rem; min-height: 1.1em; }
+    .doc-hint { font-size: 0.8rem; color: var(--text-sec); margin-bottom: 0.6rem; line-height: 1.4; }
+
+    /* AI teammate runs in Recent searches and the middle pane */
+    .ai-tag {
+      display: inline-block; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
+      color: var(--accent-bright); border: 1px solid var(--accent); border-radius: 4px; padding: 0 0.35rem;
+    }
+    .query-row.ai-run { border-left: 3px solid var(--accent); }
+    .ai-reason { font-size: 0.88rem; color: var(--text-sec); margin: 0.2rem 0 0.7rem; line-height: 1.45; }
+
+    /* Skill buttons (Context ON) and the opened run's Add-to-doc prompt */
+    .skill-row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+    .skill-btn {
+      font: inherit; font-size: 0.85rem; padding: 0.4rem 0.8rem; border-radius: 999px; cursor: pointer;
+      border: 1px solid var(--border); background: var(--bg-elevated); color: var(--text);
+    }
+    .skill-btn:hover { border-color: var(--accent); }
+    .skill-btn:disabled { opacity: 0.6; cursor: wait; }
   </style>
 </head>
 <body>
-<div class="page {% if not context_aware_enabled %}no-context-panel{% endif %}" id="page">
+<div class="page" id="page">
 
   <!-- =================== TOP BAR =================== -->
   <header class="topbar">
@@ -507,14 +598,17 @@
       </span>
     </div>
     <div class="topbar-right">
+      {% comment %} Per-participant Context ON/OFF: capture is per team, tied to the researcher's AI teammate on/off (#81).
       <button class="context-toggle {% if context_aware_enabled %}active{% endif %}"
               id="contextToggle"
               title="Toggle context-aware browsing capture">
         <span class="toggle-switch"><span class="toggle-knob"></span></span>
         <span id="contextToggleLabel">Context {% if context_aware_enabled %}ON{% else %}OFF{% endif %}</span>
       </button>
+      {% endcomment %}
       <a href="/" class="primary" id="newWorkspaceQuery">+ New search</a>
       <a href="{% url 'teams_list' %}">My teams</a>
+      {% comment %} Notification bell: replaced by AI teammate banners (#81, Micah Nov 24).
       <span class="bell-wrap">
         <button class="bell-btn" id="bellBtn" type="button" aria-label="Notifications">
           🔔
@@ -524,6 +618,7 @@
           <div class="empty" id="bellEmpty">No new notifications</div>
         </div>
       </span>
+      {% endcomment %}
       <form method="post" action="{% url 'logout' %}">
         {% csrf_token %}
         <button type="submit">Log out</button>
@@ -531,15 +626,32 @@
     </div>
   </header>
 
-  <!-- =================== LEFT: SEARCH HISTORY =================== -->
+  <!-- =================== AI TEAMMATE BANNER (#81) =================== -->
+  <div class="ai-banner" id="aiBanner" hidden role="status" aria-live="polite">
+    <div class="ai-banner-body">
+      <div class="ai-banner-label">AI teammate</div>
+      <div class="ai-banner-text" id="aiBannerText"></div>
+    </div>
+    <div class="ai-banner-actions">
+      <button type="button" class="ai-open" id="aiOpen">Open</button>
+      <button type="button" class="ai-add" id="aiAddDoc">Add to doc</button>
+      <button type="button" class="ai-dismiss" id="aiDismiss">Dismiss</button>
+    </div>
+  </div>
+
+  <!-- =================== LEFT: RECENT SEARCHES | TEAM FINAL RESULTS (Dec 3) =================== -->
   <main class="history-col">
-    <div class="section-label">Recent searches</div>
+    <div class="left-tabs" role="tablist">
+      <button type="button" class="left-tab active" id="tabRecent" role="tab" aria-selected="true">Recent searches</button>
+      <button type="button" class="left-tab" id="tabDoc" role="tab" aria-selected="false">Team final results</button>
+    </div>
+    <div class="left-panel" id="recentPanel">
     {% if queries %}
       {% for q in queries %}
-        <a class="query-row" href="?query_id={{ q.id }}" data-query-id="{{ q.id }}">
+        <a class="query-row{% if q.teammate_session_id %} ai-run{% endif %}" href="?query_id={{ q.id }}" data-query-id="{{ q.id }}">
           <div class="qtext">{{ q.user_query }}</div>
           <div class="qmeta">
-            <span class="author">{% if q.user %}{{ q.user.username }}{% else %}AI Research Assistant{% endif %}</span>
+            {% if q.teammate_session_id %}<span class="ai-tag">AI teammate</span>{% else %}<span class="author">{% if q.user %}{{ q.user.username }}{% else %}AI Research Assistant{% endif %}</span>{% endif %}
             <span>{{ q.created_at|date:"M j, Y" }}</span>
             {% if q.interpreted_action %}<span>{{ q.interpreted_action }}</span>{% endif %}
             {% if q.success %}
@@ -554,9 +666,15 @@
       {% endfor %}
     {% else %}
       <div class="empty-history">
-        No searches yet. Run one and your team will see it here.
+        {% if context_on %}No searches yet. Run one and your team will see it here.{% else %}No searches yet. Your searches will appear here.{% endif %}
       </div>
     {% endif %}
+    </div>
+    <div class="left-panel" id="docPanel" hidden>
+      <div class="doc-hint">One shared document for your team's final results. Both of you can type here at the same time; it saves automatically.</div>
+      <textarea class="doc-text" id="docText" spellcheck="true" placeholder="Write your team's final results here…" aria-label="Team final results"></textarea>
+      <div class="doc-status" id="docStatus"></div>
+    </div>
   </main>
 
   <!-- =================== MIDDLE: ACTIVE QUERY + NEW QUERY =================== -->
@@ -572,6 +690,11 @@
           <button class="search-btn" id="workspaceSearchBtn" type="submit">Send</button>
         </div>
       </form>
+      {% if skill_prompts %}
+      <div class="skill-row" id="skillRow">
+        {% for p in skill_prompts %}<button type="button" class="skill-btn" data-skill="{{ p }}">{{ p }}</button>{% endfor %}
+      </div>
+      {% endif %}
     </div>
 
     <div class="confirmation-box" id="confirmationBox">
@@ -604,6 +727,7 @@
     <div id="detailPane"></div>
   </section>
 
+  {% comment %} Team Context panel: replaced by the AI teammate (#81, Micah Nov 24). Kept for comparison.
   <!-- =================== RIGHT: TEAM CONTEXT (only when context ON) =================== -->
   {% if context_aware_enabled %}
   <aside class="context-col" id="contextCol">
@@ -715,6 +839,7 @@
     </div>
   </aside>
   {% endif %}
+  {% endcomment %}
 
 </div><!-- .page -->
 
@@ -823,7 +948,92 @@
     `;
   }
 
+  function renderTurn(q, isCurrent) {
+    const created = q.created_at ? new Date(q.created_at) : null;
+    const createdText = created && !isNaN(created.getTime()) ? created.toLocaleString() : '';
+    const raw = q.raw_results || {};
+    const toolCalls = q.tool_calls || (raw && raw.tool_calls) || [];
+    const answerSource = q.answer_source || (raw && raw.answer_source) || '';
+    const executionSteps = q.execution_steps || (raw && raw.execution_steps) || toolCalls.map(c => c.tool || c.tool_name).filter(Boolean);
+
+    let body = '';
+    if (q.is_ai_run && q.ai_reason) {
+      body += `<div class="ai-reason"><strong>Why the AI teammate ran this:</strong> ${escapeHtml(q.ai_reason)}</div>`;
+    }
+    if (q.error) {
+      body += `<h2 class="section-label">Error</h2><div class="query-error">${escapeHtml(q.error)}</div>`;
+    } else if (q.is_running || (!q.summary && !q.duration_ms)) {
+      body += `<p class="running-note">This query is running in the background. It will appear here and in the history when complete.</p>`;
+    }
+    if (!q.error && answerSource === 'agent_only') {
+      body += `<div class="query-info">Answered from the conversation and team context (no lookup needed).</div>`;
+    }
+    if (q.summary) {
+      body += `<div class="summary-md">${marked.parse(q.summary)}</div>`;
+    }
+
+    let more = '';
+    if (executionSteps.length) {
+      const formattedSteps = formatExecutionSteps(toolCalls, executionSteps);
+      more += `<div class="query-steps"><span class="label">Steps</span>${escapeHtml(formattedSteps.join(' -> '))}</div>`;
+    }
+    if (toolCalls.length) {
+      more += `<h2 class="section-label">Tool calls (${toolCalls.length})</h2>` + toolCalls.map(tc => `
+          <div class="tool-call ${tc.success === false ? 'failed' : ''}">
+            <span class="tname">${escapeHtml(formatToolWithServer(tc))}</span>
+            ${tc.error ? `<div style="color:#fca5a5; margin-top:0.25rem;">${escapeHtml(tc.error)}</div>` : ''}
+          </div>`).join('');
+    }
+    if (raw && Object.keys(raw).length) {
+      more += `<details><summary class="section-label" style="cursor:pointer;">Raw results</summary><pre class="raw-pre">${escapeHtml(JSON.stringify(raw, null, 2))}</pre></details>`;
+    }
+
+    const timeText = created && !isNaN(created.getTime())
+      ? created.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
+    const toolNames = [...new Set(toolCalls.map(c => c.tool || c.tool_name).filter(Boolean))];
+    const secs = q.duration_ms ? Math.round(q.duration_ms / 1000) + ' s' : '';
+    const asker = q.is_ai_run ? '<span class="ai-tag">AI teammate</span>' : `<span class="who">${escapeHtml(q.author || 'You')}</span>`;
+    const answerer = q.is_ai_run ? '<span class="ai-tag">AI teammate run</span>' : '<span class="who">Agent</span>';
+    return `
+      <div class="thread-turn ${isCurrent ? 'current' : ''}" data-turn-id="${q.id}">
+        <div class="bubble-q">
+          <div class="bubble-head">${asker}${timeText ? `<span title="${escapeHtml(createdText)}">${escapeHtml(timeText)}</span>` : ''}</div>
+          <div class="thread-q" title="Click to show the whole question">${escapeHtml(q.user_query || '')}</div>
+        </div>
+        <div class="bubble-a">
+          <div class="bubble-head">${answerer}
+            <span>${toolNames.length ? escapeHtml(toolNames.join(', ')) : (q.summary ? 'no tools' : '')}</span>
+            ${secs ? `<span>${secs}</span>` : ''}${statusBadge(q)}</div>
+          ${body}
+          ${more ? `<details class="thread-more" ${(isCurrent && !q.summary) || q.is_ai_run ? 'open' : ''}><summary>Steps, tool calls and raw results</summary>${more}</details>` : ''}
+          ${q.is_ai_run && q.success ? `<div class="skill-row"><button type="button" class="skill-btn add-run-doc" data-run-id="${q.id}">Add this to our team doc</button></div>` : ''}
+        </div>
+      </div>`;
+  }
+
+  // Follow-ups: the confirm/progress/error boxes move under the thread while a
+  // follow-up runs, so the page doesn't jump back to the top (#81, Nov 24).
+  const workflowHome = confirmationBox.parentNode;
+  const workflowAnchor = document.getElementById('detailPane');
+  let followupMode = false;
+
+  function dockWorkflowBoxes() {
+    const live = document.getElementById('threadLive');
+    if (!live) return;
+    live.append(confirmationBox, progressBox, errorBox);
+    followupMode = true;
+  }
+
+  function undockWorkflowBoxes() {
+    if (!followupMode) return;
+    workflowHome.insertBefore(confirmationBox, workflowAnchor);
+    workflowHome.insertBefore(progressBox, workflowAnchor);
+    workflowHome.insertBefore(errorBox, workflowAnchor);
+    followupMode = false;
+  }
+
   function renderQueryDetail(q) {
+    undockWorkflowBoxes();
     if (!q) {
       renderEmptyDetail();
       return;
@@ -833,59 +1043,23 @@
       el.classList.toggle('active', String(el.dataset.queryId) === String(q.id));
     });
 
-    const created = q.created_at ? new Date(q.created_at) : null;
-    const createdText = created && !isNaN(created.getTime()) ? created.toLocaleDateString() : '';
-    const raw = q.raw_results || {};
-    const toolCalls = q.tool_calls || (raw && raw.tool_calls) || [];
-    const answerSource = q.answer_source || (raw && raw.answer_source) || '';
-    const executionSteps = q.execution_steps || (raw && raw.execution_steps) || toolCalls.map(c => c.tool || c.tool_name).filter(Boolean);
-
-    let body = '';
-    if (q.error) {
-      body += `<div class="detail-panel"><h2 class="section-label">Error</h2><div class="query-error">${escapeHtml(q.error)}</div></div>`;
-    } else if (q.is_running || (!q.summary && !q.duration_ms)) {
-      body += `<div class="detail-panel"><h2 class="section-label">Running</h2><p class="running-note">This query is running in the background. It will appear here and in the history when complete.</p></div>`;
+    // Walk up the follow-up chain so the whole thread shows, oldest first.
+    const chain = [q];
+    const seen = new Set([String(q.id)]);
+    let parentId = q.parent_query_id;
+    while (parentId && queriesById.has(String(parentId)) && !seen.has(String(parentId))) {
+      const parent = queriesById.get(String(parentId));
+      chain.unshift(parent);
+      seen.add(String(parentId));
+      parentId = parent.parent_query_id;
     }
+    const turnsHtml = chain.map(t => renderTurn(t, t === q)).join('');
 
-    if (!q.error && answerSource === 'agent_only') {
-      body += `<div class="detail-panel"><div class="query-info">No OSINT tool produced usable output for this answer. The agent answered from the provided context and prior results.</div></div>`;
-    }
-
-    if (executionSteps.length) {
-      const formattedSteps = formatExecutionSteps(toolCalls, executionSteps);
-      body += `<div class="detail-panel"><div class="query-steps"><span class="label">Steps</span>${escapeHtml(formattedSteps.join(' -> '))}</div></div>`;
-    }
-
-    if (q.summary) {
-      body += `<div class="detail-panel"><h2 class="section-label">Summary</h2><div class="summary-md">${marked.parse(q.summary)}</div></div>`;
-    }
-
-    if (toolCalls.length) {
-      const callsHtml = toolCalls.map(tc => {
-        const failed = tc.success === false;
-        return `
-          <div class="tool-call ${failed ? 'failed' : ''}">
-            <span class="tname">${escapeHtml(formatToolWithServer(tc))}</span>
-            ${tc.error ? `<div style="color:#fca5a5; margin-top:0.25rem;">${escapeHtml(tc.error)}</div>` : ''}
-          </div>
-        `;
-      }).join('');
-      body += `<div class="detail-panel"><h2 class="section-label">Tool calls (${toolCalls.length})</h2>${callsHtml}</div>`;
-    }
-
-    if (raw && Object.keys(raw).length) {
-      body += `
-        <div class="detail-panel">
-          <details>
-            <summary class="section-label" style="cursor:pointer;">Raw results</summary>
-            <pre class="raw-pre">${escapeHtml(JSON.stringify(raw, null, 2))}</pre>
-          </details>
-        </div>
-      `;
-    }
-
-    body += `
+    detailPane.innerHTML = `
       <div class="detail-panel">
+        ${chain.length > 1 ? `<div class="detail-meta"><span>Thread · ${chain.length} messages</span></div>` : ''}
+        ${turnsHtml}
+        <div id="threadLive"></div>
         <h2 class="section-label">Ask a follow-up</h2>
         <div class="followup-row">
           <input class="search-input" id="workspaceFollowupInput" type="text" placeholder="Ask a follow-up using this response as context..." autocomplete="off">
@@ -893,28 +1067,27 @@
         </div>
       </div>
     `;
-
-    detailPane.innerHTML = `
-      <div class="detail-panel">
-        <h2 class="detail-title">${escapeHtml(q.user_query || '')}</h2>
-        <div class="detail-meta">
-          <span class="author">${escapeHtml(q.author || '')}</span>
-          ${createdText ? `<span>${escapeHtml(createdText)}</span>` : ''}
-          ${statusBadge(q)}
-        </div>
-      </div>
-      ${body}
-    `;
+    detailPane.querySelectorAll('.thread-q').forEach(el => {
+      el.addEventListener('click', () => el.classList.toggle('expanded'));
+    });
+    detailPane.querySelectorAll('.add-run-doc').forEach(btn => {
+      btn.addEventListener('click', () => addRunToDoc(btn.dataset.runId, btn));
+    });
 
     const followInput = document.getElementById('workspaceFollowupInput');
     const followBtn = document.getElementById('workspaceFollowupBtn');
     if (followInput && followBtn) {
       const submitFollowup = () => {
         const text = followInput.value.trim();
-        if (!text) return;
-        queryInput.value = text;
+        if (!text || isBusy) return;
+        hideWorkflowBoxes();
+        const live = document.getElementById('threadLive');
+        live.innerHTML = `<div class="thread-turn thread-pending"><div class="bubble-q"><div class="bubble-head"><span class="who">You</span></div><div class="thread-q">${escapeHtml(text)}</div></div></div>`;
+        dockWorkflowBoxes();
+        followInput.value = '';
         currentParentId = q.id;
-        searchForm.dispatchEvent(new Event('submit', { cancelable: true }));
+        parseAndConfirm(text);
+        live.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       };
       followBtn.addEventListener('click', submitFollowup);
       followInput.addEventListener('keydown', e => {
@@ -944,21 +1117,22 @@
     let row = document.querySelector(`.query-row[data-query-id="${q.id}"]`);
     if (!row) {
       row = document.createElement('a');
-      row.className = 'query-row';
+      row.className = 'query-row' + (q.is_ai_run ? ' ai-run' : '');
       row.href = `?query_id=${q.id}`;
       row.dataset.queryId = q.id;
-      const first = document.querySelector('.history-col .query-row');
-      const empty = document.querySelector('.empty-history');
+      const list = document.getElementById('recentPanel');
+      const first = list.querySelector('.query-row');
+      const empty = list.querySelector('.empty-history');
       if (empty) empty.remove();
-      if (first) first.parentNode.insertBefore(row, first);
-      else document.querySelector('.history-col').appendChild(row);
+      if (first) list.insertBefore(row, first);
+      else list.appendChild(row);
       row.addEventListener('click', onQueryLinkClick);
     }
     const created = q.created_at ? new Date(q.created_at) : new Date();
     row.innerHTML = `
       <div class="qtext">${escapeHtml(q.user_query || '')}</div>
       <div class="qmeta">
-        <span class="author">${escapeHtml(q.author || 'You')}</span>
+        ${q.is_ai_run ? '<span class="ai-tag">AI teammate</span>' : `<span class="author">${escapeHtml(q.author || 'You')}</span>`}
         <span>${escapeHtml(created.toLocaleDateString())}</span>
         ${(q.action || q.interpreted_action) ? `<span>${escapeHtml(q.action || q.interpreted_action)}</span>` : ''}
         ${statusBadge(q)}
@@ -1031,6 +1205,7 @@
       action: confirmedAction || '',
       params: JSON.stringify(confirmedParams || {}),
     });
+    const parentIdForThisSearch = currentParentId;
     if (currentParentId) params.set('parent_id', currentParentId);
     eventSource = new EventSource('/search/stream/?' + params.toString());
 
@@ -1055,11 +1230,17 @@
         answer_source: data.answer_source,
         execution_steps: data.execution_steps,
         is_running: false,
+        parent_query_id: parentIdForThisSearch,
       };
+      const wasFollowup = followupMode;
       prependOrUpdateHistory(q);
       renderQueryDetail(q);
-      queryInput.value = '';
+      if (!wasFollowup) queryInput.value = '';
       setBusy(false);
+      if (wasFollowup) {
+        const turn = detailPane.querySelector(`.thread-turn[data-turn-id="${q.id}"]`);
+        if (turn) turn.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
     });
 
     eventSource.addEventListener('error', e => {
@@ -1091,7 +1272,22 @@
 
   function onQueryLinkClick(e) {
     const id = this.dataset.queryId;
-    if (id && selectQuery(id)) e.preventDefault();
+    if (id && selectQuery(id)) {
+      e.preventDefault();
+      logRunOpen(id, 'recent');
+    }
+  }
+
+  // Every opening of an AI run is logged (Dec 3 spec). Banner Open is
+  // logged by the server when the click is recorded.
+  function logRunOpen(id, source) {
+    const q = queriesById.get(String(id));
+    if (!q || !q.is_ai_run) return;
+    fetch('/teammate/runs/open/', {
+      method: 'POST', credentials: 'same-origin', keepalive: true,
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') || '' },
+      body: JSON.stringify({ query_id: Number(id), source }),
+    }).catch(() => {});
   }
 
   document.querySelectorAll('.query-row[data-query-id], .try-btn[data-query-id]').forEach(el => {
@@ -1112,6 +1308,11 @@
     e.preventDefault();
     const text = queryInput.value.trim();
     if (!text) return;
+    // The top box always starts a new search; follow-ups go through the
+    // follow-up box under an answer. (Before Nov 24 the top box silently
+    // chained onto whichever query was selected.)
+    undockWorkflowBoxes();
+    currentParentId = null;
     parseAndConfirm(text);
   });
 
@@ -1120,10 +1321,19 @@
   });
   editBtn.addEventListener('click', () => {
     confirmationBox.classList.remove('show');
+    if (followupMode) {
+      const followInput = document.getElementById('workspaceFollowupInput');
+      const live = document.getElementById('threadLive');
+      if (live) live.querySelectorAll('.thread-pending').forEach(el => el.remove());
+      if (followInput) { followInput.value = currentQuery || ''; followInput.focus(); }
+      return;
+    }
     queryInput.focus();
   });
   cancelBtn.addEventListener('click', () => {
     hideWorkflowBoxes();
+    const live = document.getElementById('threadLive');
+    if (live) live.querySelectorAll('.thread-pending').forEach(el => el.remove());
     setBusy(false);
   });
   cancelStreamBtn.addEventListener('click', () => {
@@ -1142,12 +1352,14 @@
 
   if (selectedQueryId && queriesById.has(String(selectedQueryId))) {
     selectQuery(selectedQueryId, false);
+    logRunOpen(selectedQueryId, 'link');
   } else if (initialQueries.length) {
     selectQuery(initialQueries[0].id, false);
   } else {
     renderEmptyDetail();
   }
 
+  {% comment %} Per-participant capture toggle script (#81).
   // ---- Context-aware toggle ----
   const contextToggle = document.getElementById('contextToggle');
   const contextToggleLabel = document.getElementById('contextToggleLabel');
@@ -1165,18 +1377,16 @@
       if (data.context_aware_enabled) {
         contextToggle.classList.add('active');
         contextToggleLabel.textContent = 'Context ON';
-        // Reload so the server renders the context panel with fresh data
-        window.location.reload();
       } else {
         contextToggle.classList.remove('active');
         contextToggleLabel.textContent = 'Context OFF';
-        page.classList.add('no-context-panel');
-        const col = document.getElementById('contextCol');
-        if (col) col.remove();
       }
     } catch { /* silent */ }
   });
 
+  {% endcomment %}
+
+  {% comment %} Team Context refresh + notification bell scripts: replaced by the AI teammate (#81).
   // ---- Context refresh button (only present when context is ON) ----
   const refreshBtn = document.getElementById('refreshCtxBtn');
   if (refreshBtn) {
@@ -1298,6 +1508,234 @@
   // Every 60s, only while the tab is visible (each poll is an ngrok request).
   setInterval(() => { if (!document.hidden) fetchNotifications(); }, 60000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) fetchNotifications(); });
+  {% endcomment %}
+
+  // ---- Skill buttons (Context ON): fill in a prompt; the person presses Send ----
+  document.querySelectorAll('[data-skill]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      queryInput.value = btn.dataset.skill;
+      queryInput.focus();
+      currentParentId = null;
+      undockWorkflowBoxes();
+    });
+  });
+
+  // ---- Left pane tabs ----
+  const tabRecent = document.getElementById('tabRecent');
+  const tabDoc = document.getElementById('tabDoc');
+  const recentPanel = document.getElementById('recentPanel');
+  const docPanel = document.getElementById('docPanel');
+  function showTab(which) {
+    const doc = which === 'doc';
+    tabRecent.classList.toggle('active', !doc); tabRecent.setAttribute('aria-selected', String(!doc));
+    tabDoc.classList.toggle('active', doc); tabDoc.setAttribute('aria-selected', String(doc));
+    recentPanel.hidden = doc; docPanel.hidden = !doc;
+    try { sessionStorage.setItem('leftTab', which); } catch { /* fine */ }
+    if (doc) loadDoc();
+  }
+  tabRecent.addEventListener('click', () => showTab('recent'));
+  tabDoc.addEventListener('click', () => showTab('doc'));
+
+  // ---- Team final results doc (Dec 3): shared, live, autosaved ----
+  // The server merges both teammates' edits. Here we keep the last text we
+  // got from the server (docBase) and its version; local typing is sent
+  // after a short pause, one save at a time.
+  const docText = document.getElementById('docText');
+  const docStatus = document.getElementById('docStatus');
+  let docBase = '';
+  let docVersion = -1;
+  let docSaving = false;
+  let docTimer = null;
+  let pendingPaste = null;     // {run, text}: a paste of text copied from an AI run
+  let lastAiCopy = null;       // {run, text}: last text copied from an AI run on this page
+
+  function simpleDiff(a, b) {
+    let p = 0;
+    while (p < a.length && p < b.length && a[p] === b[p]) p++;
+    let s = 0;
+    while (s < a.length - p && s < b.length - p && a[a.length - 1 - s] === b[b.length - 1 - s]) s++;
+    return { start: p, endA: a.length - s, ins: b.slice(p, b.length - s) };
+  }
+  function mapPos(d, pos, newLen, oldLen) {
+    if (pos <= d.start) return pos;
+    if (pos >= d.endA) return pos + (newLen - oldLen);
+    return d.start + d.ins.length;
+  }
+  // Re-apply my unsent typing (sent -> local) on top of the server's text.
+  function rebase(sent, local, server) {
+    if (local === sent) return server;
+    const mine = simpleDiff(sent, local);
+    const theirs = simpleDiff(sent, server);
+    const s0 = mapPos(theirs, mine.start, server.length, sent.length);
+    const e0 = Math.max(s0, mapPos(theirs, mine.endA, server.length, sent.length));
+    return server.slice(0, s0) + mine.ins + server.slice(e0);
+  }
+  function setDocText(next) {
+    if (docText.value === next) return;
+    const focused = document.activeElement === docText;
+    const d = simpleDiff(docText.value, next);
+    const a = mapPos(d, docText.selectionStart, next.length, docText.value.length);
+    const b = mapPos(d, docText.selectionEnd, next.length, docText.value.length);
+    docText.value = next;
+    if (focused) docText.setSelectionRange(a, b);
+  }
+  async function loadDoc() {
+    if (docSaving || docText.value !== docBase) return;  // my edits go first
+    try {
+      const resp = await fetch('/teammate/doc/', { credentials: 'same-origin' });
+      if (!resp.ok) return;
+      const d = await resp.json();
+      if (docSaving || docText.value !== docBase) return;
+      if (docVersion >= 0 && d.version !== docVersion && d.text !== docText.value) {
+        docStatus.textContent = 'Updated with your teammate’s changes';
+      }
+      docBase = d.text; docVersion = d.version;
+      setDocText(d.text);
+    } catch { /* silent */ }
+  }
+  async function saveDoc() {
+    docTimer = null;
+    if (docSaving) { docTimer = setTimeout(saveDoc, 400); return; }
+    const sent = docText.value;
+    if (sent === docBase && !pendingPaste) return;
+    docSaving = true;
+    docStatus.textContent = 'Saving…';
+    const body = { base_version: docVersion, text: sent };
+    const paste = pendingPaste; pendingPaste = null;
+    if (paste) { body.paste_from_run = paste.run; body.pasted_text = paste.text; }
+    try {
+      const resp = await fetch('/teammate/doc/', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') || '' },
+        body: JSON.stringify(body),
+      });
+      if (!resp.ok) throw new Error('save failed');
+      const d = await resp.json();
+      const local = docText.value;
+      docBase = d.text; docVersion = d.version;
+      setDocText(rebase(sent, local, d.text));
+      docStatus.textContent = 'Saved';
+    } catch {
+      if (paste && !pendingPaste) pendingPaste = paste;
+      docStatus.textContent = 'Not saved yet, retrying…';
+    } finally {
+      docSaving = false;
+      if (docText.value !== docBase && !docTimer) docTimer = setTimeout(saveDoc, 800);
+    }
+  }
+  docText.addEventListener('input', () => {
+    docStatus.textContent = 'Editing…';
+    if (docTimer) clearTimeout(docTimer);
+    docTimer = setTimeout(saveDoc, 800);
+  });
+  // Text copied from an AI run and pasted here is tagged with that run
+  // (researcher export only; participants see nothing).
+  detailPane.addEventListener('copy', () => {
+    const sel = String(window.getSelection() || '').trim();
+    const turn = window.getSelection().anchorNode && window.getSelection().anchorNode.parentElement
+      ? window.getSelection().anchorNode.parentElement.closest('.thread-turn') : null;
+    const q = turn ? queriesById.get(String(turn.dataset.turnId)) : null;
+    lastAiCopy = (sel && q && q.is_ai_run) ? { run: q.id, text: sel } : null;
+  });
+  docText.addEventListener('paste', e => {
+    const text = (e.clipboardData && e.clipboardData.getData('text')) || '';
+    if (lastAiCopy && text.trim() && (text.trim() === lastAiCopy.text || lastAiCopy.text.includes(text.trim()))) {
+      pendingPaste = { run: lastAiCopy.run, text: text.trim() };
+    }
+  });
+
+  async function addRunToDoc(runId, btn) {
+    if (btn) { btn.disabled = true; btn.textContent = 'Adding to your team doc…'; }
+    try {
+      const resp = await fetch('/teammate/doc/add-run/', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') || '' },
+        body: JSON.stringify({ query_id: Number(runId) }),
+      });
+      if (!resp.ok) throw new Error('failed');
+      if (btn) btn.textContent = 'Added to your team doc';
+      showTab('doc');
+    } catch {
+      if (btn) { btn.disabled = false; btn.textContent = 'Could not add it, try again'; }
+    }
+  }
+
+  // ---- State poll: banner, new searches for Recent searches, doc version ----
+  // Only while this tab is visible (each poll is an ngrok request). Interval
+  // from config.py POLL_SECONDS; DOC_POLL_SECONDS while the doc tab is open.
+  const AI_POLL_MS = {{ teammate_poll_ms }};
+  const DOC_POLL_MS = {{ doc_poll_ms }};
+  const aiBanner = document.getElementById('aiBanner');
+  const aiBannerText = document.getElementById('aiBannerText');
+  let aiBanner_ = null;
+  let maxQueryId = Math.max(0, ...initialQueries.map(q => Number(q.id) || 0));
+  let lastPoll = 0;
+  let polling = false;
+
+  function renderAiBanner(b) {
+    if (!b) { aiBanner.hidden = true; aiBanner_ = null; return; }
+    if (aiBanner_ && b.id === aiBanner_.id) return;
+    aiBanner_ = b;
+    aiBannerText.textContent = b.text;
+    aiBanner.hidden = false;
+  }
+
+  async function pollState() {
+    if (polling) return;
+    polling = true;
+    lastPoll = Date.now();
+    try {
+      const running = [...queriesById.values()].filter(q => q.is_running).map(q => q.id).slice(0, 50);
+      const resp = await fetch('/teammate/state/?after=' + maxQueryId + (running.length ? '&running=' + running.join(',') : ''),
+                               { credentials: 'same-origin' });
+      if (!resp.ok) return;
+      const d = await resp.json();
+      (d.queries || []).forEach(q => {
+        maxQueryId = Math.max(maxQueryId, Number(q.id) || 0);
+        const known = queriesById.get(String(q.id));
+        if (!known || known.is_running) {
+          prependOrUpdateHistory(q);
+          if (known && String(currentParentId) === String(q.id) && !isBusy && !q.is_running) renderQueryDetail(q);
+        }
+      });
+      renderAiBanner(d.banner);
+      if (d.doc_version !== docVersion && !docPanel.hidden) loadDoc();
+      else if (d.doc_version !== docVersion && docVersion >= 0) loadDoc();
+    } catch { /* silent: the platform keeps working */ }
+    finally { polling = false; }
+  }
+
+  async function reactToBanner(action) {
+    if (!aiBanner_) return;
+    const b = aiBanner_;
+    aiBanner.hidden = true;   // any click closes it for this person (Micah, Dec 7)
+    if (action === 'open' && b.query_id) {
+      if (!queriesById.has(String(b.query_id))) await pollState();
+      selectQuery(b.query_id);
+      tabRecent.click();
+    }
+    try {
+      const resp = await fetch('/teammate/banners/' + b.id + '/react/', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') || '' },
+        body: JSON.stringify({ action }),
+      });
+      if (action === 'add_doc' && resp.ok) showTab('doc');
+    } catch { /* silent */ }
+  }
+  document.getElementById('aiOpen').addEventListener('click', () => reactToBanner('open'));
+  document.getElementById('aiAddDoc').addEventListener('click', () => reactToBanner('add_doc'));
+  document.getElementById('aiDismiss').addEventListener('click', () => reactToBanner('dismiss'));
+
+  try { if (sessionStorage.getItem('leftTab') === 'doc') showTab('doc'); } catch { /* fine */ }
+  loadDoc();
+  pollState();
+  setInterval(() => {
+    if (document.hidden) return;
+    const every = docPanel.hidden ? AI_POLL_MS : DOC_POLL_MS;
+    if (Date.now() - lastPoll >= every - 50) pollState();
+  }, 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) pollState(); });
 })();
 </script>
 </body>
