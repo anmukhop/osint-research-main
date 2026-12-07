@@ -1389,12 +1389,14 @@
 
     <!-- =================== CONTEXT-AWARE TOGGLE =================== -->
     {% if user.is_authenticated %}
+    {% comment %} Per-participant Context ON/OFF: capture is per team, tied to the researcher's AI teammate on/off (#81).
     <button class="context-toggle {% if context_aware_enabled %}active{% endif %}"
             id="contextToggle"
             title="Enable context-aware mode — the browser extension will capture your browsing activity to help with research">
         <span class="toggle-switch"><span class="toggle-knob"></span></span>
         <span id="contextToggleLabel">Context{% if context_aware_enabled %} ON{% else %} OFF{% endif %}</span>
     </button>
+    {% endcomment %}
     {% endif %}
 
     <!-- =================== AUTH NAV =================== -->
@@ -1405,6 +1407,7 @@
                     <span class="auth-team-dot"></span>{{ active_team.name }}
                 </a>
                 <a href="{% url 'teams_list' %}" class="auth-team-manage" title="Manage teams">⚙</a>
+                {% comment %} Notification bell: replaced by AI teammate banners (#81).
                 <span class="bell-wrap">
                     <button class="bell-btn" id="bellBtn" type="button" aria-label="Notifications">
                         🔔
@@ -1414,6 +1417,7 @@
                         <div class="empty" id="bellEmpty">No new notifications</div>
                     </div>
                 </span>
+                {% endcomment %}
             {% else %}
                 <a href="{% url 'teams_list' %}" class="auth-team auth-team-empty">No team</a>
             {% endif %}

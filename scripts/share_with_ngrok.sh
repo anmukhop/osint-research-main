@@ -39,7 +39,7 @@ fi
 # Start ngrok first so we know the public URL before Django starts.
 ngrok http "$PORT" --log=stdout > ngrok.log 2>&1 &
 NGROK_PID=$!
-trap 'kill $NGROK_PID ${DJANGO_PID:-} 2>/dev/null' EXIT
+trap 'kill $NGROK_PID ${DJANGO_PID:-} ${TEAMMATE_PID:-} 2>/dev/null' EXIT
 
 URL=""
 for _ in $(seq 1 20); do
@@ -68,11 +68,17 @@ export CSRF_TRUSTED_ORIGINS="http://localhost:$PORT,http://127.0.0.1:$PORT,$URL"
 "$PYTHON" manage.py runserver "$PORT" > server.log 2>&1 &
 DJANGO_PID=$!
 
+# The AI teammate loop runs as its own process (#81), so it can be restarted
+# without touching the site. Turn it on per team at http://localhost:$PORT/researcher/
+"$PYTHON" manage.py run_teammate > teammate.log 2>&1 &
+TEAMMATE_PID=$!
+
 echo
 echo "Sharing at: $URL"
 echo "Teammates open that link, sign up with the SIGNUP_CODE from .env, and join"
 echo "your team with its invite code. /admin/ works only at localhost."
 echo "You can still use http://localhost:$PORT yourself."
-echo "Server output: server.log   Tunnel output: ngrok.log"
+echo "AI teammate controls (localhost only): http://localhost:$PORT/researcher/"
+echo "Server output: server.log   Tunnel output: ngrok.log   AI teammate: teammate.log"
 echo "Press Ctrl+C to stop sharing."
 wait $DJANGO_PID

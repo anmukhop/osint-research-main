@@ -105,6 +105,11 @@ DATABASES = {
         conn_health_checks=True,
     )
 }
+# Tests on SQLite use a temporary file, not the in-memory default: the AI
+# teammate's background lookup thread can't write to the shared in-memory
+# test database without "database table is locked" errors.
+if DATABASES['default']['ENGINE'] == 'django.db.backends.sqlite3':
+    DATABASES['default'].setdefault('TEST', {})['NAME'] = str(BASE_DIR / 'test_db.sqlite3')
 
 # Password validation
 # https://docs.djangoproject.com/en/5.2/ref/settings/#auth-password-validators

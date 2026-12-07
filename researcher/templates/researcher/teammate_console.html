@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI teammate · researcher</title>
+  <style>
+    :root { --bg:#080c14; --card:#111927; --el:#182035; --border:#1e2d4a; --accent:#3b6cf6; --ok:#22c55e; --err:#ef4444; --text:#e4e9f1; --sec:#7a8baa; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui,-apple-system,'Segoe UI',sans-serif; background:var(--bg); color:var(--text); }
+    main { max-width: 980px; margin: 0 auto; padding: 1.5rem 16px 3rem; }
+    h1 { font-size: 1.4rem; margin: 0 0 0.25rem; }
+    .sub { color: var(--sec); font-size: 0.9rem; margin-bottom: 1.5rem; }
+    .team { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1rem 1.25rem; margin-bottom: 1rem; }
+    .team h2 { font-size: 1.1rem; margin: 0; display:flex; gap:0.6rem; align-items:center; flex-wrap: wrap; }
+    .pill { font-size: 0.75rem; padding: 0.15rem 0.55rem; border-radius: 99px; border: 1px solid var(--border); color: var(--sec); }
+    .pill.on { border-color: var(--ok); color: var(--ok); }
+    .members { color: var(--sec); font-size: 0.85rem; margin: 0.3rem 0 0.8rem; }
+    label { display:block; font-size: 0.85rem; color: var(--sec); margin-bottom: 0.3rem; }
+    textarea { width: 100%; min-height: 140px; font: inherit; font-size: 0.85rem; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 0.6rem; }
+    button { font: inherit; font-size: 0.85rem; padding: 0.45rem 1rem; border-radius: 6px; border: 1px solid var(--border); background: var(--el); color: var(--text); cursor: pointer; }
+    button.start { border-color: var(--ok); color: var(--ok); }
+    button.stop { border-color: var(--err); color: var(--err); }
+    .row { display:flex; gap: 0.75rem; align-items:center; flex-wrap: wrap; margin-top: 0.6rem; }
+    .warn { color: #f59e0b; font-size: 0.85rem; }
+    a { color: #6b93ff; }
+    ul { margin: 0.5rem 0 0; padding-left: 1.2rem; font-size: 0.85rem; color: var(--sec); }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Study sessions: researcher controls</h1>
+  <div class="sub">Localhost only. Threshold {{ threshold }} · page poll {{ poll_seconds }} s · commit <code>{{ git_commit|truncatechars:20 }}</code>.
+    Change settings in <code>researcher/services/teammate/config.py</code>, commit, then start a new session.
+    The AI loop runs in its own process: <code>python manage.py run_teammate</code>.
+    Each session is <b>Context ON</b> (AI teammate: banners, skill buttons, team context) or <b>Context OFF</b> (agent answers without team context; each person sees only their own searches). Browsing capture and the Team final results doc are on in both.</div>
+
+  {% for t in teams %}
+  <section class="team">
+    <h2>{{ t.team.name }}
+      {% if t.active %}<span class="pill on">Context {{ t.active.condition|upper }} session since {{ t.active.started_at|time:"H:i" }}</span>{% else %}<span class="pill">no session</span>{% endif %}
+    </h2>
+    <div class="members">Members: {{ t.members|join:", "|default:"none yet" }} · invite <code>{{ t.team.invite_code }}</code></div>
+
+    <form method="post" action="{% url 'researcher_team_goal' t.team.id %}">
+      {% csrf_token %}
+      <label for="goal{{ t.team.id }}">Team Goal (paste the CTF document exactly as participants get it)</label>
+      <textarea id="goal{{ t.team.id }}" name="goal_text">{{ t.team.goal_text }}</textarea>
+      <div class="row">
+        <button type="submit">Save Team Goal</button>
+        {% if t.active %}<span class="warn">A running session keeps the goal it started with; changes apply to the next session.</span>{% endif %}
+      </div>
+    </form>
+
+    <div class="row">
+      {% if t.active %}
+        <form method="post" action="{% url 'researcher_stop' t.team.id %}">{% csrf_token %}<button class="stop" type="submit">Stop session</button></form>
+        <a href="{% url 'researcher_session_log' t.active.id %}">Live log</a>
+      {% else %}
+        <form method="post" action="{% url 'researcher_start' t.team.id %}">{% csrf_token %}<input type="hidden" name="condition" value="on"><button class="start" type="submit">Start Context ON session</button></form>
+        <form method="post" action="{% url 'researcher_start' t.team.id %}">{% csrf_token %}<input type="hidden" name="condition" value="off"><button class="start" type="submit">Start Context OFF session</button></form>
+        {% if not t.team.goal_text %}<span class="warn">No Team Goal saved yet.</span>{% endif %}
+      {% endif %}
+    </div>
+
+    {% if t.past %}
+    <ul>
+      {% for s in t.past %}
+      <li>Session {{ s.id }} (Context {{ s.condition|upper }}): {{ s.started_at|date:"M j H:i" }}–{{ s.ended_at|time:"H:i" }}, threshold {{ s.threshold }}, commit <code>{{ s.git_commit|truncatechars:12 }}</code> ·
+        <a href="{% url 'researcher_session_log' s.id %}">log</a> · <a href="{% url 'researcher_session_log' s.id %}?format=json">JSON</a></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+  {% empty %}
+  <p>No teams yet.</p>
+  {% endfor %}
+</main>
+</body>
+</html>

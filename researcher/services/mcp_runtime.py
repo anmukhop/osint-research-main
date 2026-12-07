@@ -132,6 +132,10 @@ class MCPRuntime:
         progress_callback: Optional[Callable[[ProgressUpdate], None]] = None,
         timeout: float = 300.0,
         history: Optional[list[dict]] = None,
+        extra_system: Optional[str] = None,
+        exclude_tools: Optional[frozenset] = None,
+        extra_tools: Optional[list] = None,
+        extra_tool_handler=None,
     ) -> QueryResult:
         """Run a query through the shared client and block for the result.
 
@@ -155,6 +159,10 @@ class MCPRuntime:
                 user_query,
                 progress_callback=progress_callback,
                 history=history,
+                extra_system=extra_system,
+                exclude_tools=exclude_tools,
+                extra_tools=extra_tools,
+                extra_tool_handler=extra_tool_handler,
             )
         )
 
