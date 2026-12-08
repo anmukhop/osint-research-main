@@ -1054,6 +1054,53 @@ class AgentToolListTests(TestCase):
         prompt = self._client()._planner_system_prompt([])
         self.assertIn("no tool servers are connected", prompt)
 
+    def test_planner_prompt_without_keys_names_no_keyed_tools(self):
+        """#92: with no API keys, only keyless tools load; the prompt must not
+        describe Shodan, WhoisXML or BuiltWith tools, and must name the missing keys."""
+        import os
+        from unittest import mock
+        from researcher.services.mcp_client import (
+            AGENT_ALLOWED_TOOLS, get_default_servers,
+        )
+        keys = ["WHOISXML_API_KEY", "SHODAN_API_KEY", "BUILTWITH_API_KEY"]
+        with mock.patch.dict(os.environ, {k: "" for k in keys}):
+            self.assertEqual([s.name for s in get_default_servers()], ["local"])
+            client = self._client()
+            client._tool_to_server = {"username_search": "local",
+                                      "email_breach_check": "local"}
+            tools = [{"name": n, "description": "", "input_schema": {}}
+                     for n in ["username_search", "email_breach_check"]]
+            prompt = client._planner_system_prompt(tools)
+        keyed = {
+            t for t in AGENT_ALLOWED_TOOLS
+            if t not in {"username_search", "email_breach_check"}
+        }
+        section = prompt.split("AVAILABLE TOOLS")[1].split("RULES FOR TOOL USE")[0]
+        rules = prompt.split("RULES FOR TOOL USE")[1].split("RULES FOR WHEN")[0]
+        for name in keyed:
+            self.assertNotIn(name, section)
+            self.assertNotIn(f"'{name}'", rules)
+        self.assertNotIn("shodan_domain_info", prompt)
+        self.assertNotIn("free-api", prompt)
+        for key in keys:
+            self.assertIn(key, prompt)
+        self.assertNotIn("{missing_keys}", prompt)
+        self.assertNotIn("{tool_rules}", prompt)
+
+    def test_planner_prompt_with_all_keys_has_no_missing_key_note(self):
+        import os
+        from unittest import mock
+        keys = {"WHOISXML_API_KEY": "x", "SHODAN_API_KEY": "x", "BUILTWITH_API_KEY": "x"}
+        with mock.patch.dict(os.environ, keys):
+            client = self._client()
+            self._register_like_connect(client)
+            tools = [{"name": "shodan_domain_info", "description": "", "input_schema": {}},
+                     {"name": "free-api", "description": "", "input_schema": {}}]
+            prompt = client._planner_system_prompt(tools)
+        self.assertNotIn("NOT loaded", prompt)
+        self.assertIn("use 'shodan_domain_info'", prompt)
+        self.assertIn("ALWAYS use 'free-api'", prompt)
+
 
 class AgentToolReviewTests(TestCase):
     """The reviewed allowlist (docs/agent-tool-list.md), stealth mode, live-tool labels."""

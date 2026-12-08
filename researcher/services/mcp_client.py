@@ -74,6 +74,20 @@ STEALTH = os.getenv("OSINT_STEALTH_MODE", "").strip().lower() == "true"
 if STEALTH:
     AGENT_ALLOWED_TOOLS = AGENT_ALLOWED_TOOLS - LIVE_CONTACT_TOOLS
 
+# Tool servers that only load when their API key is set (see
+# get_default_servers), with what the agent can't do without them (#92).
+KEYED_SERVERS = (
+    ("WHOISXML_API_KEY", "WhoisXML API (WHOIS, DNS records, IP geolocation and netblocks, threat intelligence, SSL certificates, email verification, domain reputation)"),
+    ("SHODAN_API_KEY", "Shodan (host and IP lookups, subdomains, DNS, CVE lookups)"),
+    ("BUILTWITH_API_KEY", "BuiltWith (technology stack detection, technology trends)"),
+)
+
+
+def missing_api_keys() -> list[tuple[str, str]]:
+    """(key, what it unlocks) for every keyed tool server whose key is blank."""
+    return [(key, what) for key, what in KEYED_SERVERS if not os.getenv(key)]
+
+
 @dataclass
 class ServerConfig:
     """Configuration for an MCP server connection."""
@@ -745,9 +759,7 @@ AVAILABLE TOOLS (these are the only tools you can call; each tool's own descript
 {tool_list}
 
 RULES FOR TOOL USE:
-- For technology stack lookups, ALWAYS use 'free-api'.
-- For subdomains of a domain, use 'shodan_domain_info'. It answers for the registered domain (e.g. vt.edu when asked about cs.vt.edu) and lists names without that ending, so for cs.vt.edu keep only names that are "cs" or end in ".cs". If it says there are more results, say the list covers only the first page.
-{live_tools_rule}- You may call multiple tools across multiple turns to answer complex queries.
+{tool_rules}{live_tools_rule}- You may call multiple tools across multiple turns to answer complex queries.
 - If the user's question needs several pieces of information, call tools one at a time, read the results, then decide what to call next.
 - When you have enough information to fully answer the user's question, stop calling tools and respond with a final text answer.
 
@@ -755,7 +767,7 @@ RULES FOR WHEN NO TOOL FITS:
 - If the user's query does not map to any available tool, DO NOT call a tool.
 - Respond with plain text explaining what you cannot do and, if possible, what you CAN help with.
 - Do NOT fabricate results. Do NOT guess. Do NOT call an unrelated tool as a consolation.
-
+{missing_keys}
 RULES FOR THE FINAL ANSWER:
 - Be concise and factual. Keep it short by default: at most about 150 words, in plain everyday words, unless the user asks for a full write-up, a table of everything, or more detail (Micah, Dec 7: "answer concisely" still got ~350 words).
 - Only report data actually present in the tool results.
@@ -764,6 +776,13 @@ RULES FOR THE FINAL ANSWER:
 - Do NOT give advice, recommendations, or suggested workarounds.
 - Group related findings when presenting multiple tool results.
 """
+
+    # Rules that name one tool: shown only when that tool is loaded (#92), so
+    # the prompt never points the agent at a tool that isn't there.
+    _TOOL_RULES = (
+        ("free-api", "- For technology stack lookups, ALWAYS use 'free-api'.\n"),
+        ("shodan_domain_info", "- For subdomains of a domain, use 'shodan_domain_info'. It answers for the registered domain (e.g. vt.edu when asked about cs.vt.edu) and lists names without that ending, so for cs.vt.edu keep only names that are \"cs\" or end in \".cs\". If it says there are more results, say the list covers only the first page.\n"),
+    )
 
     _SERVER_LABELS = {
         "local": "Local server",
@@ -802,8 +821,23 @@ RULES FOR THE FINAL ANSWER:
             )
         else:
             live_tools_rule = ""
+        names = {t["name"] for t in tools}
+        tool_rules = "".join(rule for tool, rule in self._TOOL_RULES if tool in names)
+        missing = missing_api_keys()
+        if missing:
+            missing_keys = (
+                "- These tool servers are NOT loaded because their API key is not set in .env. "
+                "If the user asks for something one of them does, say it isn't available "
+                "because the key is missing, and name the key (e.g. \"Subdomain lookup needs "
+                "SHODAN_API_KEY in .env\"):\n"
+                + "".join(f"  - {what}: needs {key}\n" for key, what in missing)
+            )
+        else:
+            missing_keys = ""
         return (self._PLANNER_SYSTEM_PROMPT
                 .replace("{tool_list}", tool_list)
+                .replace("{missing_keys}", missing_keys)
+                .replace("{tool_rules}", tool_rules)
                 .replace("{live_tools_rule}", live_tools_rule))
 
     async def process_query(
