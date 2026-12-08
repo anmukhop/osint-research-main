@@ -297,7 +297,11 @@ class OSINTMCPClient:
         self._all_tools: list[dict] = []
         self._connected = False
 
+        # WhoisXML backup keys (#69): tried in order, one at a time, each time
+        # the current key fails. _whoisxml_backup_attempted turns True once
+        # every backup has been used, so no more swaps happen.
         self._whoisxml_backup_attempted = False
+        self._whoisxml_backups_used = 0
 
     def _emit_progress(self, stage: str, message: str, details: dict = None, progress: int = None):
         """Emit a progress update if callback is set."""
@@ -591,67 +595,93 @@ class OSINTMCPClient:
             return False
         return any(marker in blob for marker in self._WHOISXML_KEY_FAILURE_MARKERS)
 
+    @staticmethod
+    def _whoisxml_backup_keys() -> list[str]:
+        """Backup WhoisXML keys, in the order to try them.
+
+        WHOISXML_API_KEY_BACKUPS is a comma-separated list; the older single
+        WHOISXML_API_KEY_BACKUP still works and is tried after the list.
+        Blanks, duplicates and the primary key are skipped.
+        """
+        primary = (os.getenv("WHOISXML_API_KEY") or "").strip()
+        keys: list[str] = []
+        for raw in (os.getenv("WHOISXML_API_KEY_BACKUPS", ""), os.getenv("WHOISXML_API_KEY_BACKUP", "")):
+            for key in raw.split(","):
+                key = key.strip()
+                if key and key != primary and key not in keys:
+                    keys.append(key)
+        return keys
+
     async def _reconnect_whoisxml_with_backup(self) -> bool:
-        """Swap the whoisxml server to use WHOISXML_API_KEY_BACKUP.
+        """Swap the whoisxml server to the next unused backup key.
 
-        Returns True if the swap succeeded and whoisxml is usable again,
-        False otherwise (backup key missing, connection failed, etc.).
-
-        Only swaps once per client lifetime — sets
-        self._whoisxml_backup_attempted so the same client won't try
-        again even if the backup also fails.
+        Returns True if a swap succeeded and whoisxml is usable again,
+        False once no backup is left (none set, all used, or none of the
+        remaining ones could connect). Each key is used at most once per
+        client lifetime; self._whoisxml_backup_attempted turns True when
+        the last one has been used.
         """
         if self._whoisxml_backup_attempted:
             return False
+
+        keys = self._whoisxml_backup_keys()
+        if not keys:
+            print("[whoisxml] Backup-key swap requested but no WHOISXML_API_KEY_BACKUPS / WHOISXML_API_KEY_BACKUP set")
+            self._whoisxml_backup_attempted = True
+            return False
+
+        while self._whoisxml_backups_used < len(keys):
+            number = self._whoisxml_backups_used + 1
+            backup_key = keys[self._whoisxml_backups_used]
+            self._whoisxml_backups_used = number
+            if number >= len(keys):
+                self._whoisxml_backup_attempted = True
+
+            old_conn = self._connections.get("whoisxml")
+            old_tools = [t["name"] for t in old_conn.tools] if old_conn else []
+
+            self._emit_progress(
+                "tool_call",
+                f"WhoisXML tool failed — swapping to backup API key {number} of {len(keys)} and retrying...",
+                {"reason": "whoisxml_key_failure", "backup": number, "backups": len(keys)},
+            )
+
+            # Drop old whoisxml tools from the client's tool map
+            for tname in old_tools:
+                if self._tool_to_server.get(tname) == "whoisxml":
+                    self._tool_to_server.pop(tname, None)
+            self._all_tools = [t for t in self._all_tools if t.get("server") != "whoisxml"]
+
+            # Tear down the old connection (if any)
+            if old_conn is not None:
+                self._connections.pop("whoisxml", None)
+                old_conn.connected = False
+
+            # Build a fresh connection with this backup key
+            new_config = ServerConfig(
+                name="whoisxml",
+                server_type="http",
+                url="https://mcp-hosted.whoisxmlapi.com/mcp",
+                headers={"Authorization": f"Bearer {backup_key}"},
+                description=f"WhoisXML API (backup key {number})",
+                enabled=True,
+            )
+            new_conn = MCPServerConnection(new_config)
+            ok = await new_conn.connect()
+            if not ok:
+                print(f"[whoisxml] Backup key {number} of {len(keys)}: reconnection failed")
+                continue
+
+            # Re-register tools
+            self._connections["whoisxml"] = new_conn
+            for tool in new_conn.tools:
+                self._register_tool(tool, "whoisxml")
+
+            print(f"[whoisxml] Reconnected with backup key {number} of {len(keys)} — {len(new_conn.tools)} tools available")
+            return True
+
         self._whoisxml_backup_attempted = True
-
-        backup_key = os.getenv("WHOISXML_API_KEY_BACKUP")
-        if not backup_key:
-            print("[whoisxml] Backup-key swap requested but WHOISXML_API_KEY_BACKUP not set")
-            return False
-
-        old_conn = self._connections.get("whoisxml")
-        old_tools = [t["name"] for t in old_conn.tools] if old_conn else []
-
-        self._emit_progress(
-            "tool_call",
-            "WhoisXML tool failed — swapping to backup API key and retrying...",
-            {"reason": "whoisxml_key_failure"},
-        )
-
-        # Drop old whoisxml tools from the client's tool map
-        for tname in old_tools:
-            if self._tool_to_server.get(tname) == "whoisxml":
-                self._tool_to_server.pop(tname, None)
-        self._all_tools = [t for t in self._all_tools if t.get("server") != "whoisxml"]
-
-        # Tear down the old connection (if any)
-        if old_conn is not None:
-            self._connections.pop("whoisxml", None)
-            old_conn.connected = False
-
-        # Build a fresh connection with the backup key
-        new_config = ServerConfig(
-            name="whoisxml",
-            server_type="http",
-            url="https://mcp-hosted.whoisxmlapi.com/mcp",
-            headers={"Authorization": f"Bearer {backup_key}"},
-            description="WhoisXML API (backup key)",
-            enabled=True,
-        )
-        new_conn = MCPServerConnection(new_config)
-        ok = await new_conn.connect()
-        if not ok:
-            print("[whoisxml] Backup-key reconnection failed")
-            return False
-
-        # Re-register tools
-        self._connections["whoisxml"] = new_conn
-        for tool in new_conn.tools:
-            self._register_tool(tool, "whoisxml")
-
-        print(f"[whoisxml] Reconnected with backup key — {len(new_conn.tools)} tools available")
-        return True
+        return False
     
     async def call_tool(self, tool_name: str, arguments: dict) -> Any:
         """
@@ -958,20 +988,19 @@ RULES FOR THE FINAL ANSWER:
 
                         parsed, had_error, err_msg, raised = await _invoke_and_parse()
 
-                        # WhoisXML backup-key retry: if this was a whoisxml
-                        # tool that failed with what looks like an auth or
-                        # rate-limit problem, swap to the backup key and
-                        # retry this call exactly once. Swap happens at most
-                        # once per client lifetime — see the flag inside
-                        # _reconnect_whoisxml_with_backup.
-                        if (
+                        # WhoisXML backup-key rotation (#69): if this was a
+                        # whoisxml tool that failed with what looks like an
+                        # auth or rate-limit problem, swap to the next backup
+                        # key and retry; repeat until a key works or none
+                        # are left. Each key is used at most once per client.
+                        while (
                             server_name == "whoisxml"
                             and not self._whoisxml_backup_attempted
                             and self._looks_like_whoisxml_key_failure(parsed, had_error, raised)
                         ):
-                            swapped = await self._reconnect_whoisxml_with_backup()
-                            if swapped:
-                                parsed, had_error, err_msg, raised = await _invoke_and_parse()
+                            if not await self._reconnect_whoisxml_with_backup():
+                                break
+                            parsed, had_error, err_msg, raised = await _invoke_and_parse()
 
                         call_record["result"] = parsed
                         call_record["success"] = not had_error

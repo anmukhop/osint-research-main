@@ -149,6 +149,8 @@ These steps run the app on your own computer using the VT ARC LLM API (on the `m
 
    # Optional: each key turns on more tools
    WHOISXML_API_KEY=
+   # Optional: backup WhoisXML keys, comma-separated, tried in order when a key fails
+   WHOISXML_API_KEY_BACKUPS=
    SHODAN_API_KEY=
    BUILTWITH_API_KEY=
    ```

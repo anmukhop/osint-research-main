@@ -711,6 +711,23 @@ class ViewTests(TeammateBase):
         self.assertFalse(state["context_on"])
         self.assertIsNone(state["banner"])
 
+    def test_recent_searches_show_relative_time(self):
+        # #69: Recent searches carry a timestamp the page turns into "3 min ago".
+        q = self.ask(self.alice, "alice-timed-search", duration_ms=1)
+        self.login(self.alice)
+        r = self.client.get(reverse("workspace"))
+        self.assertContains(r, 'class="reltime"')
+        self.assertContains(r, f'data-ts="{q.created_at.astimezone(timezone.get_current_timezone()).isoformat()}"')
+        self.assertContains(r, "function relativeTime(")
+
+    def test_new_search_stays_on_the_team_page(self):
+        # Micah, Dec 7: "+ New search" clears the middle column instead of going home.
+        self.login(self.alice)
+        r = self.client.get(reverse("workspace") + "?new=1")
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, '<a href="?new=1" class="primary" id="newWorkspaceQuery">')
+        self.assertContains(r, "function startNewSearch(")
+
     def test_recent_searches_on_off_and_no_session(self):
         mine = self.ask(self.alice, "alice-own-search", duration_ms=1)
         theirs = self.ask(self.bob, "bob-partner-search", duration_ms=1)

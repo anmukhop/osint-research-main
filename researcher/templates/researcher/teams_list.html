@@ -41,7 +41,14 @@
         .empty { text-align: center; padding: 3rem 1rem; color: #7a8baa; }
         .back { color: #7a8baa; text-decoration: none; font-size: 0.875rem; margin-bottom: 1rem; display: inline-block; }
         .back:hover { color: #e4e9f1; }
-    </style>
+        /* Team name opens that team's workspace (Micah, Dec 7). */
+    .team-link-form { display: inline; }
+    .team-link {
+        color: inherit; font: inherit; text-decoration: none;
+        background: none; border: none; padding: 0; cursor: pointer;
+    }
+    .team-link:hover, .team-link:focus-visible { text-decoration: underline; color: var(--accent-bright, #6b93ff); }
+</style>
 </head>
 <body>
     <div class="wrap">
@@ -65,7 +72,15 @@
                 <div class="team-card {% if m.team == active_team %}active{% endif %}">
                     <div class="team-main">
                         <h3>
-                            {{ m.team.name }}
+                            {% if m.team == active_team %}
+                                <a class="team-link" href="{% url 'workspace' %}" title="Open this team's workspace">{{ m.team.name }}</a>
+                            {% else %}
+                                <form class="team-link-form" method="post" action="{% url 'team_switch' m.team.id %}">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="next" value="workspace">
+                                    <button type="submit" class="team-link" title="Switch to this team and open its workspace">{{ m.team.name }}</button>
+                                </form>
+                            {% endif %}
                             {% if m.team == active_team %}<span class="active-pill">Active</span>{% endif %}
                             <span class="role-pill">{{ m.get_role_display }}</span>
                         </h3>
