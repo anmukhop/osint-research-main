@@ -662,6 +662,9 @@ def team_switch(request, team_id: int):
         memberships__user=request.user,
     )
     _set_active_team(request, team)
+    if request.POST.get("next") == "workspace":
+        # Clicking a team's name on the teams page goes straight in (Micah, Dec 7).
+        return redirect("workspace")
     messages.success(request, f"Switched to '{team.name}'.")
     return redirect("teams_list")
 

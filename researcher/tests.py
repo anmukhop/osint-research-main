@@ -424,6 +424,35 @@ class TeamPersistenceTests(TestCase):
         self.assertNotIn(views.ACTIVE_TEAM_SESSION_KEY, self.client.session)
 
 
+class TeamNameLinkTests(TestCase):
+    """Micah, Dec 7: a team's name on the teams page opens its workspace."""
+
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user(username="linker", password="pw-12345")
+        self.active = Team.objects.create(name="Active Team", created_by=self.user)
+        self.other = Team.objects.create(name="CrossWind team", created_by=self.user)
+        TeamMembership.objects.create(user=self.user, team=self.active)
+        TeamMembership.objects.create(user=self.user, team=self.other)
+        self.client.force_login(self.user)
+        self.client.post(reverse("team_switch", args=[self.active.id]))
+
+    def test_names_link_to_the_workspace(self):
+        r = self.client.get(reverse("teams_list"))
+        self.assertContains(r, f'<a class="team-link" href="{reverse("workspace")}"')
+        self.assertContains(r, f'action="{reverse("team_switch", args=[self.other.id])}"')
+        self.assertContains(r, '<input type="hidden" name="next" value="workspace">')
+
+    def test_clicking_another_teams_name_switches_and_opens_its_workspace(self):
+        r = self.client.post(reverse("team_switch", args=[self.other.id]), {"next": "workspace"})
+        self.assertRedirects(r, reverse("workspace"), fetch_redirect_response=False)
+        self.assertEqual(self.client.session[views.ACTIVE_TEAM_SESSION_KEY], self.other.id)
+
+    def test_switch_button_still_returns_to_the_teams_page(self):
+        r = self.client.post(reverse("team_switch", args=[self.other.id]))
+        self.assertRedirects(r, reverse("teams_list"), fetch_redirect_response=False)
+
+
 class PasswordVisibilityTests(TestCase):
     def test_login_password_has_visibility_toggle(self):
         response = self.client.get(reverse("login"))
@@ -704,7 +733,7 @@ class QueryApprovalAndCancellationTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Run a new query")
-        self.assertContains(response, '<a href="/" class="primary" id="newWorkspaceQuery">')
+        self.assertContains(response, '<a href="?new=1" class="primary" id="newWorkspaceQuery">')
         self.assertNotContains(response, "railway.app")
         self.assertContains(response, "detailPane")
         self.assertContains(response, "workspace-query-data")
@@ -1379,3 +1408,124 @@ class LockdownTests(TestCase):
         self.assertEqual(self.client.get(reverse("benchmark")).status_code, 302)
         r = self.client.post(reverse("benchmark_run"), json.dumps({"id": "x"}), content_type="application/json")
         self.assertEqual(r.status_code, 302)
+
+
+class WhoisxmlBackupKeyRotationTests(TestCase):
+    """#69: WhoisXML cycles through a list of backup keys. Fake connections
+    only; nothing here reaches WhoisXML or spends credits."""
+
+    def setUp(self):
+        self.connected_keys = []
+        self.bad_keys = set()
+        test = self
+
+        class FakeConnection:
+            def __init__(self, config):
+                self.config = config
+                self.key = config.headers["Authorization"].removeprefix("Bearer ")
+                self.tools = [{"name": "dns_lookup", "server": "whoisxml"}]
+                self.connected = False
+
+            async def connect(self):
+                test.connected_keys.append(self.key)
+                self.connected = self.key != "unreachable"
+                return self.connected
+
+        patcher = patch("researcher.services.mcp_client.MCPServerConnection", FakeConnection)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def make_client(self):
+        client = OSINTMCPClient.__new__(OSINTMCPClient)
+        client._connected = True
+        client.progress_callback = None
+        client.MAX_AGENT_TURNS = 3
+        client._connections = {}
+        client._tool_to_server = {}
+        client._upstream_name = {}
+        client._all_tools = []
+        client._whoisxml_backup_attempted = False
+        client._whoisxml_backups_used = 0
+        return client
+
+    def env(self, **values):
+        base = {"WHOISXML_API_KEY": "primary", "WHOISXML_API_KEY_BACKUPS": "", "WHOISXML_API_KEY_BACKUP": ""}
+        base.update(values)
+        return patch.dict("os.environ", base)
+
+    def test_key_list_order_skips_blanks_duplicates_and_primary(self):
+        with self.env(WHOISXML_API_KEY_BACKUPS=" k1, ,k2,primary,k1 ", WHOISXML_API_KEY_BACKUP="k3"):
+            self.assertEqual(OSINTMCPClient._whoisxml_backup_keys(), ["k1", "k2", "k3"])
+
+    def test_old_single_backup_setting_still_works(self):
+        with self.env(WHOISXML_API_KEY_BACKUP="only"):
+            client = self.make_client()
+            self.assertTrue(asyncio.run(client._reconnect_whoisxml_with_backup()))
+            self.assertEqual(self.connected_keys, ["only"])
+            self.assertTrue(client._whoisxml_backup_attempted)
+            self.assertFalse(asyncio.run(client._reconnect_whoisxml_with_backup()))
+
+    def test_each_swap_moves_to_the_next_key_until_none_left(self):
+        with self.env(WHOISXML_API_KEY_BACKUPS="k1,k2,k3"):
+            client = self.make_client()
+            for expected in ("k1", "k2", "k3"):
+                self.assertTrue(asyncio.run(client._reconnect_whoisxml_with_backup()))
+                self.assertEqual(client._connections["whoisxml"].key, expected)
+                self.assertEqual(client.get_server_for_tool("dns_lookup"), "whoisxml")
+            self.assertTrue(client._whoisxml_backup_attempted)
+            self.assertFalse(asyncio.run(client._reconnect_whoisxml_with_backup()))
+            self.assertEqual(self.connected_keys, ["k1", "k2", "k3"])
+
+    def test_key_that_cannot_connect_is_skipped(self):
+        with self.env(WHOISXML_API_KEY_BACKUPS="unreachable,k2"):
+            client = self.make_client()
+            self.assertTrue(asyncio.run(client._reconnect_whoisxml_with_backup()))
+            self.assertEqual(client._connections["whoisxml"].key, "k2")
+            self.assertEqual(self.connected_keys, ["unreachable", "k2"])
+
+    def test_no_backups_set(self):
+        with self.env():
+            client = self.make_client()
+            self.assertFalse(asyncio.run(client._reconnect_whoisxml_with_backup()))
+            self.assertTrue(client._whoisxml_backup_attempted)
+
+    def run_failing_lookup(self, bad_keys):
+        client = self.make_client()
+        client.get_tools_for_claude = lambda: [{"name": "dns_lookup"}]
+        client.get_server_for_tool = lambda tool_name: "whoisxml"
+        turns = {"model": 0}
+        tried = []
+
+        class FakeMessages:
+            def create(self, **kwargs):
+                turns["model"] += 1
+                if turns["model"] == 1:
+                    return SimpleNamespace(content=[SimpleNamespace(
+                        type="tool_use", id="toolu_1", name="dns_lookup", input={"domain": "vt.edu"})])
+                return SimpleNamespace(content=[SimpleNamespace(type="text", text="Done.")])
+
+        client.llm = AnthropicProvider(client=SimpleNamespace(messages=FakeMessages()))
+
+        async def fake_call_tool(tool_name, arguments):
+            conn = client._connections.get("whoisxml")
+            key = conn.key if conn else "primary"
+            tried.append(key)
+            if key in bad_keys:
+                return SimpleNamespace(isError=True, content=[SimpleNamespace(text="HTTP 429 Too Many Requests")])
+            return SimpleNamespace(isError=False, content=[SimpleNamespace(text=json.dumps({"records": ["A 1.2.3.4"]}))])
+
+        client.call_tool = fake_call_tool
+        result = asyncio.run(client.process_query("DNS for vt.edu"))
+        return result, tried
+
+    def test_lookup_retries_through_keys_until_one_works(self):
+        with self.env(WHOISXML_API_KEY_BACKUPS="k1,k2,k3"):
+            result, tried = self.run_failing_lookup({"primary", "k1"})
+        self.assertEqual(tried, ["primary", "k1", "k2"])
+        self.assertTrue(result.tool_calls_made[0]["success"])
+
+    def test_lookup_stops_when_every_key_fails(self):
+        with self.env(WHOISXML_API_KEY_BACKUPS="k1,k2"):
+            result, tried = self.run_failing_lookup({"primary", "k1", "k2"})
+        self.assertEqual(tried, ["primary", "k1", "k2"])
+        self.assertFalse(result.tool_calls_made[0]["success"])

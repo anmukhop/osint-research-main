@@ -122,7 +122,7 @@
     /* Follow-up threads (#81 test, Nov 24): each turn under the last. */
     /* Threads as a chat (Micah, Dec 7): the question is a bubble on the right,
        the agent's answer a card on the left. */
-    .thread-turn { display: flex; flex-direction: column; gap: 0.6rem; margin-bottom: 1.5rem; }
+    .thread-turn { display: flex; flex-direction: column; gap: 0.6rem; margin-bottom: 1.5rem; scroll-margin-top: calc(var(--topbar-h, 80px) + 1rem); }
     .bubble-q {
       align-self: flex-end; max-width: 78%; background: #1b2b4d; border: 1px solid #2a4170;
       border-radius: 14px 14px 4px 14px; padding: 0.6rem 0.9rem;
@@ -606,7 +606,7 @@
         <span id="contextToggleLabel">Context {% if context_aware_enabled %}ON{% else %}OFF{% endif %}</span>
       </button>
       {% endcomment %}
-      <a href="/" class="primary" id="newWorkspaceQuery">+ New search</a>
+      <a href="?new=1" class="primary" id="newWorkspaceQuery">+ New search</a>
       <a href="{% url 'teams_list' %}">My teams</a>
       {% comment %} Notification bell: replaced by AI teammate banners (#81, Micah Nov 24).
       <span class="bell-wrap">
@@ -652,7 +652,7 @@
           <div class="qtext">{{ q.user_query }}</div>
           <div class="qmeta">
             {% if q.teammate_session_id %}<span class="ai-tag">AI teammate</span>{% else %}<span class="author">{% if q.user %}{{ q.user.username }}{% else %}AI Research Assistant{% endif %}</span>{% endif %}
-            <span>{{ q.created_at|date:"M j, Y" }}</span>
+            <span class="reltime" data-ts="{{ q.created_at|date:'c' }}" title="{{ q.created_at|date:'M j, Y g:i A' }}">{{ q.created_at|date:"M j, Y" }}</span>
             {% if q.interpreted_action %}<span>{{ q.interpreted_action }}</span>{% endif %}
             {% if q.success %}
               <span class="badge ok">ok</span>
@@ -855,6 +855,30 @@
     const match = document.cookie.match(new RegExp('(^|;\\s*)' + name + '=([^;]+)'));
     return match ? decodeURIComponent(match[2]) : null;
   }
+
+  // Recent searches show relative time ("3 min ago"), full date on hover
+  // (Dr. Luther, Nov 17 pilot feedback; #69).
+  function relativeTime(date, now = new Date()) {
+    const secs = Math.round((now - date) / 1000);
+    if (isNaN(secs)) return '';
+    if (secs < 60) return 'just now';
+    const mins = Math.floor(secs / 60);
+    if (mins < 60) return `${mins} min ago`;
+    const hours = Math.floor(mins / 60);
+    if (hours < 24) return `${hours} hour${hours === 1 ? '' : 's'} ago`;
+    const days = Math.floor(hours / 24);
+    if (days === 1) return 'yesterday';
+    if (days < 7) return `${days} days ago`;
+    return date.toLocaleDateString();
+  }
+  function refreshRelativeTimes() {
+    document.querySelectorAll('.reltime[data-ts]').forEach(el => {
+      const d = new Date(el.dataset.ts);
+      if (!isNaN(d.getTime())) el.textContent = relativeTime(d);
+    });
+  }
+  refreshRelativeTimes();
+  setInterval(refreshRelativeTimes, 30000);
 
   function escapeHtml(s) {
     return String(s)
@@ -1099,13 +1123,25 @@
     }
   }
 
-  function selectQuery(id, pushState = true) {
+  // Opening a follow-up from Recent searches scrolls its turn to the top of
+  // the page instead of leaving you at the thread's first question (Micah, Dec 7).
+  function scrollToTurn(id) {
+    const turn = detailPane.querySelector(`.thread-turn[data-turn-id="${id}"]`);
+    if (!turn || turn === detailPane.querySelector('.thread-turn')) return;  // first question: already in view
+    const topbar = document.querySelector('.topbar');
+    if (topbar) document.documentElement.style.setProperty('--topbar-h', `${topbar.offsetHeight}px`);
+    requestAnimationFrame(() => turn.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }
+
+  function selectQuery(id, pushState = true, scroll = false) {
     const q = queriesById.get(String(id));
     if (!q) return false;
     hideWorkflowBoxes();
     renderQueryDetail(q);
+    if (scroll) scrollToTurn(q.id);
     if (pushState) {
       const url = new URL(window.location.href);
+      url.searchParams.delete('new');
       url.searchParams.set('query_id', id);
       window.history.pushState({ query_id: id }, '', url);
     }
@@ -1133,7 +1169,7 @@
       <div class="qtext">${escapeHtml(q.user_query || '')}</div>
       <div class="qmeta">
         ${q.is_ai_run ? '<span class="ai-tag">AI teammate</span>' : `<span class="author">${escapeHtml(q.author || 'You')}</span>`}
-        <span>${escapeHtml(created.toLocaleDateString())}</span>
+        <span class="reltime" data-ts="${escapeHtml(created.toISOString())}" title="${escapeHtml(created.toLocaleString())}">${escapeHtml(relativeTime(created))}</span>
         ${(q.action || q.interpreted_action) ? `<span>${escapeHtml(q.action || q.interpreted_action)}</span>` : ''}
         ${statusBadge(q)}
       </div>
@@ -1272,7 +1308,7 @@
 
   function onQueryLinkClick(e) {
     const id = this.dataset.queryId;
-    if (id && selectQuery(id)) {
+    if (id && selectQuery(id, true, true)) {
       e.preventDefault();
       logRunOpen(id, 'recent');
     }
@@ -1347,11 +1383,43 @@
   window.addEventListener('popstate', () => {
     const id = new URL(window.location.href).searchParams.get('query_id');
     if (id) selectQuery(id, false);
+    else if (new URL(window.location.href).searchParams.get('new')) startNewSearch(false);
     else renderEmptyDetail();
   });
 
-  if (selectedQueryId && queriesById.has(String(selectedQueryId))) {
-    selectQuery(selectedQueryId, false);
+  // "+ New search" (Micah, Dec 7): stay on the team page and clear the middle
+  // column to just the prompt box and skill buttons. The next question starts
+  // fresh, not as a follow-up. A search still running keeps going in the
+  // background and shows up in Recent searches.
+  function startNewSearch(pushState = true) {
+    if (isBusy) {
+      detachLiveSearchStream();
+      setBusy(false);
+    }
+    undockWorkflowBoxes();
+    hideWorkflowBoxes();
+    currentParentId = null;
+    detailPane.innerHTML = '';
+    document.querySelectorAll('[data-query-id].active').forEach(el => el.classList.remove('active'));
+    queryInput.value = '';
+    if (pushState) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('query_id');
+      url.searchParams.set('new', '1');
+      window.history.pushState({ new: true }, '', url);
+    }
+    window.scrollTo({ top: 0 });
+    queryInput.focus();
+  }
+  document.getElementById('newWorkspaceQuery').addEventListener('click', e => {
+    e.preventDefault();
+    startNewSearch();
+  });
+
+  if (new URL(window.location.href).searchParams.get('new') && !selectedQueryId) {
+    startNewSearch(false);
+  } else if (selectedQueryId && queriesById.has(String(selectedQueryId))) {
+    selectQuery(selectedQueryId, false, true);
     logRunOpen(selectedQueryId, 'link');
   } else if (initialQueries.length) {
     selectQuery(initialQueries[0].id, false);
