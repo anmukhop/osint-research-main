@@ -35,8 +35,8 @@ The platform runs a study session per team in one of two conditions. In **Contex
 
 - **Events** are browser-extension events plus each teammate's questions to the middle agent (skill-button questions count too). The agent also reads short summaries of the answers and the banner clicks.
 - Every **30 s** the loop logs new activity and checks the **gate**. All of these must hold, or nothing happens:
-  - at least **5 events in the last 2 minutes**;
-  - at least **1 of them from each teammate**;
+  - at least **5 events since the session started** (Micah, #91);
+  - at least **1 event from each teammate in the last 2 minutes**;
   - the team has asked the platform at least **2 questions this session**.
 - When the gate passes, the agent may ask for a **passive lookup**. It uses the same tools as the query agent, minus those that contact the target (`LIVE_CONTACT_TOOLS`), and the Domain Research Suite tools are off for everyone. Lookups are capped at **10 per session**.
 - When the lookup returns, a follow-up turn (no gate needed) decides whether the result is worth a banner. A banner is shown only if:
