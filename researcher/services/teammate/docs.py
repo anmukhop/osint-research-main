@@ -1,4 +1,4 @@
-"""The Team final results doc (Anirban, Dec 3; Micah, Dec 7, #81).
+"""The Team workspace doc (Anirban, Dec 3; Micah, Dec 7, #81).
 
 One shared, live, autosaved plain-text doc per session (or one open doc per
 team when no session runs), written by both teammates and the AI. It is the
@@ -211,7 +211,7 @@ def add_run_to_doc(team, run: Query, user, llm=None) -> tuple[TeamDoc, str]:
 DOC_TOOL = {
     "name": "add_to_team_doc",
     "description": (
-        "Write into the team's shared Team final results doc. Use ONLY when the user asks you to add, write "
+        "Write into the team's shared Team workspace doc. Use ONLY when the user asks you to add, write "
         "or put something in the doc. Keep it short: 1-3 plain lines, at most about 40 words, facts only. "
         "To place it under an existing line (e.g. a 'Part 1' heading), give that line's exact text in "
         "after_line; otherwise leave after_line empty to add it at the end."

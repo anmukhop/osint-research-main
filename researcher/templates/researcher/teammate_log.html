@@ -29,7 +29,7 @@
     · threshold {{ session.threshold }} · model {{ session.model_name }} · commit <code>{{ session.git_commit }}</code>
     · <a href="?format=json">JSON export</a></div>
 
-  <h2>Team final results</h2>
+  <h2>Team workspace</h2>
   <pre>{% if doc %}{{ doc.text|default:"(empty)" }}{% else %}(no doc){% endif %}</pre>
   {% if doc_spans %}
   <h3>AI-sourced passages (researchers only)</h3>

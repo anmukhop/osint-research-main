@@ -854,7 +854,7 @@ RULES FOR THE FINAL ANSWER:
         Process a natural language query using Claude and MCP tools.
 
         `extra_tools` / `extra_tool_handler`: platform tools that are not MCP
-        tools (e.g. writing to the Team final results doc, #81 Dec 7). The
+        tools (e.g. writing to the Team workspace doc, #81 Dec 7). The
         handler is called as handler(name, args) and returns the result.
 
         `extra_system` is appended to the planner's system prompt; the AI

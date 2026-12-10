@@ -6,7 +6,7 @@ Two groups:
   read a session's full log and export it.
 - Participant endpoints used by the workspace page: state poll (banner, new
   searches, doc version), Open / Add to doc / Dismiss, AI-run opens, the
-  Team final results doc.
+  Team workspace doc.
 """
 
 import json
@@ -274,7 +274,7 @@ def teammate_run_open(request):
 @login_required
 @require_http_methods(["GET", "POST"])
 def teammate_doc(request):
-    """GET the Team final results doc; POST {base_version, text} to save
+    """GET the Team workspace doc; POST {base_version, text} to save
     (merged with the teammate's edits). A paste of text copied from an AI run
     adds {paste_from_run, pasted_text}, so the export can tag it."""
     team = _member_team(request)

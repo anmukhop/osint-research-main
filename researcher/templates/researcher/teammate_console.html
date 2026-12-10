@@ -33,7 +33,7 @@
   <div class="sub">Localhost only. Threshold {{ threshold }} · page poll {{ poll_seconds }} s · commit <code>{{ git_commit|truncatechars:20 }}</code>.
     Change settings in <code>researcher/services/teammate/config.py</code>, commit, then start a new session.
     The AI loop runs in its own process: <code>python manage.py run_teammate</code>.
-    Each session is <b>Context ON</b> (AI teammate: banners, skill buttons, team context) or <b>Context OFF</b> (agent answers without team context; each person sees only their own searches). Browsing capture and the Team final results doc are on in both.</div>
+    Each session is <b>Context ON</b> (AI teammate: banners, skill buttons, team context) or <b>Context OFF</b> (agent answers without team context; each person sees only their own searches). Browsing capture and the Team workspace doc are on in both.</div>
 
   {% for t in teams %}
   <section class="team">

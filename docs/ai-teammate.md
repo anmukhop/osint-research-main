@@ -6,7 +6,7 @@ The platform runs a study session per team in one of two conditions. In **Contex
 
 - **Left pane**, two tabs:
   - **Recent searches.** In Context ON, the whole team's searches, plus the AI teammate's runs that were shown as a banner (labeled *AI teammate*). In Context OFF, only your own searches. New searches from your partner appear within a poll (10 s).
-  - **Team final results.** One shared plain-text doc per session. Both teammates (and the AI) write in it, it saves automatically, and two people can type at once: the server merges their edits. This is the team's graded output.
+  - **Team workspace.** One shared plain-text doc per session. Both teammates (and the AI) write in it, it saves automatically, and two people can type at once: the server merges their edits. This is the team's graded output.
 - **Middle:** one general-purpose agent, the query agent (the separate AI teammate chat is gone). In Context ON, it also knows the Team Goal, the team's latest activity, the AI teammate's 5-minute summary and the doc. **Skill buttons** under the question box fill in a prompt: *What are my teammates doing?*, *Where should I work next?*, *Summarize what the team has found so far.* They answer from team context only, with no lookups. There are no skill buttons in Context OFF.
   - In Context ON (and with no session running), people can ask the agent to **write into the doc** ("add that to the doc"). It adds 1–3 short lines, under the matching heading if there is one, and the text is tagged as AI-written from that answer. This doesn't work in Context OFF (Micah, Dec 7).
   - Answers are short by default (about 150 words) unless someone asks for a full write-up. This applies in both conditions.
