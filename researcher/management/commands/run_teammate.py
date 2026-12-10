@@ -27,8 +27,8 @@ class Command(BaseCommand):
         llm = get_provider()
         self.stdout.write(
             f"AI teammate running: threshold {config.CONFIDENCE_THRESHOLD}, "
-            f"gate every {config.BATCH_SECONDS} s over {config.GATE_WINDOW_SECONDS} s "
-            f"(>= {config.GATE_MIN_EVENTS} events, each teammate, >= {config.GATE_MIN_TEAM_QUERIES} team queries), "
+            f"gate every {config.BATCH_SECONDS} s (>= {config.GATE_MIN_EVENTS} events this session, "
+            f"each teammate in the last {config.GATE_WINDOW_SECONDS} s, >= {config.GATE_MIN_TEAM_QUERIES} team queries), "
             f"max {config.MAX_LOOKUPS_PER_SESSION} runs/session. Context ON sessions only. Ctrl+C to stop."
         )
         while True:

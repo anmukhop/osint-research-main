@@ -177,7 +177,7 @@ class GateTests(TeammateBase):
             self.visit(self.alice)
         g = events.gate(self.fresh())
         self.assertFalse(g.passed)
-        self.assertIn("no events from bob", g.describe())
+        self.assertIn("no events in the last 120 s from bob", g.describe())
 
     def test_needs_two_team_queries_this_session(self):
         self.ask(self.alice)
@@ -188,15 +188,37 @@ class GateTests(TeammateBase):
         self.assertFalse(g.passed)
         self.assertIn("fewer than 2 team queries", g.describe())
 
-    def test_only_the_last_two_minutes_count(self):
+    def test_events_count_since_session_start_not_only_last_two_minutes(self):
+        # #91 (Micah, Dec 7): the 5 events count over the whole session.
+        old = timezone.now() - timedelta(seconds=config.GATE_WINDOW_SECONDS + 600)
+        TeammateSession.objects.filter(id=self.session.id).update(started_at=old - timedelta(minutes=1))
+        for _ in range(3):
+            BrowsingEvent.objects.filter(id=self.visit(self.alice).id).update(created_at=old)
+        self.ask(self.alice)
+        self.ask(self.bob)
+        g = events.gate(self.fresh())
+        self.assertTrue(g.passed, g.describe())
+        self.assertEqual(g.events, 5)
+        self.assertEqual(g.per_member, {"alice": 1, "bob": 1})   # last 2 minutes only
+
+    def test_each_teammate_must_be_active_in_the_last_two_minutes(self):
         self.activate()
         old = timezone.now() - timedelta(seconds=config.GATE_WINDOW_SECONDS + 10)
-        BrowsingEvent.objects.update(created_at=old)
         TeammateSession.objects.filter(id=self.session.id).update(started_at=old - timedelta(minutes=1))
+        BrowsingEvent.objects.filter(user=self.bob).update(created_at=old)
+        Query.objects.filter(user=self.bob).update(created_at=old)
         g = events.gate(self.fresh())
         self.assertFalse(g.passed)
-        self.assertEqual(g.events, 2)          # the two queries are recent
-        self.assertEqual(g.team_queries, 2)
+        self.assertEqual(g.events, 5)
+        self.assertIn("no events in the last 120 s from bob", g.describe())
+
+    def test_events_before_the_session_started_do_not_count(self):
+        self.activate()
+        later = timezone.now() + timedelta(seconds=1)
+        TeammateSession.objects.filter(id=self.session.id).update(started_at=later)
+        g = events.gate(self.fresh(), now=later + timedelta(seconds=5))
+        self.assertFalse(g.passed)
+        self.assertEqual(g.events, 0)
 
     def test_ai_runs_are_not_team_events(self):
         for _ in range(5):

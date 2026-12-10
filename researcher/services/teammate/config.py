@@ -23,12 +23,12 @@ TICK_SECONDS = 1          # how often the run_teammate process checks
 # nothing. Kept at 0 so old code paths stay off.
 HEARTBEAT_SECONDS = 0
 
-# Event gate (Anirban, Dec 3; Micah, Dec 7). The agent may start a run only
+# Event gate (Anirban, Dec 3; Micah, Dec 7 + #91). The agent may start a run only
 # when ALL of these hold; otherwise nothing fires. Events = browser-extension
 # events + each teammate's questions to the middle agent ("chat").
-GATE_WINDOW_SECONDS = 120          # count events over the last 2 minutes (Micah, Dec 7)
-GATE_MIN_EVENTS = 5                # at least 5 events in that window
-GATE_EACH_MEMBER = True            # at least 1 of them from each teammate
+GATE_MIN_EVENTS = 5                # at least 5 events since the session started (Micah, #91)
+GATE_WINDOW_SECONDS = 120          # the "each teammate" check looks at the last 2 minutes
+GATE_EACH_MEMBER = True            # at least 1 event from each teammate in that window
 GATE_MIN_TEAM_QUERIES = 2          # the team has asked the platform >= 2 times this session
 
 # Code safety limits (#80). The LLM decides; these only catch runaways.

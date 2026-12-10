@@ -142,29 +142,36 @@ class Gate:
     def describe(self) -> str:
         who = ", ".join(f"{u} {n}" for u, n in self.per_member.items()) or "no members"
         state = "passed" if self.passed else "not met (" + "; ".join(self.reasons) + ")"
-        return (f"gate {state}: {self.events} events in the last {config.GATE_WINDOW_SECONDS} s "
-                f"({who}); {self.team_queries} team queries this session")
+        return (f"gate {state}: {self.events} events this session; in the last "
+                f"{config.GATE_WINDOW_SECONDS} s: {who}; {self.team_queries} team queries this session")
 
 
 def gate(session: TeammateSession, now: datetime | None = None) -> Gate:
-    """Anirban's event-count gate (Dec 3) with Micah's 2-minute window (Dec 7).
+    """Anirban's event-count gate (Dec 3), as Micah worded it (Dec 7, #91).
 
     Events = browser-extension events + teammates' questions to the middle
-    agent, over the last GATE_WINDOW_SECONDS. All must hold: at least
-    GATE_MIN_EVENTS events; at least one from each teammate; and at least
-    GATE_MIN_TEAM_QUERIES team questions since the session started.
+    agent. All must hold: at least GATE_MIN_EVENTS events since the session
+    started; at least one event from each teammate in the last
+    GATE_WINDOW_SECONDS; and at least GATE_MIN_TEAM_QUERIES team questions
+    since the session started.
     """
     now = now or timezone.now()
     team = session.team
     since = max(session.started_at, now - timedelta(seconds=config.GATE_WINDOW_SECONDS))
     members = list(TeamMembership.objects.filter(team=team).select_related("user").order_by("user__username"))
-    browse = BrowsingEvent.objects.filter(team=team, created_at__gte=since, created_at__lte=now)
-    asked = Query.objects.filter(team=team, created_at__gte=since, created_at__lte=now,
-                                 teammate_session__isnull=True, user__isnull=False)
+
+    def _events(start):
+        browse = BrowsingEvent.objects.filter(team=team, created_at__gte=start, created_at__lte=now)
+        asked = Query.objects.filter(team=team, created_at__gte=start, created_at__lte=now,
+                                     teammate_session__isnull=True, user__isnull=False)
+        return browse, asked
+
+    browse_all, asked_all = _events(session.started_at)
+    events_total = browse_all.count() + asked_all.count()
+    browse, asked = _events(since)
     per_member = {}
     for m in members:
         per_member[m.user.username] = (browse.filter(user=m.user).count() + asked.filter(user=m.user).count())
-    events_total = browse.count() + asked.count()
     team_queries = Query.objects.filter(team=team, created_at__gte=session.started_at, created_at__lte=now,
                                         teammate_session__isnull=True, user__isnull=False).count()
     reasons = []
@@ -172,7 +179,8 @@ def gate(session: TeammateSession, now: datetime | None = None) -> Gate:
         reasons.append(f"fewer than {config.GATE_MIN_EVENTS} events")
     if config.GATE_EACH_MEMBER and (not per_member or min(per_member.values()) < 1):
         quiet = [u for u, n in per_member.items() if n < 1]
-        reasons.append("no events from " + (", ".join(quiet) or "anyone"))
+        reasons.append("no events in the last %d s from " % config.GATE_WINDOW_SECONDS
+                       + (", ".join(quiet) or "anyone"))
     if team_queries < config.GATE_MIN_TEAM_QUERIES:
         reasons.append(f"fewer than {config.GATE_MIN_TEAM_QUERIES} team queries")
     return Gate(passed=not reasons, events=events_total, per_member=per_member,
