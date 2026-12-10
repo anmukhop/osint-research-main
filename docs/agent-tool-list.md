@@ -41,6 +41,20 @@ Credits are as of Nov 10, 2026 (WhoisXML `account_balance`, BuiltWith `whoami-ap
 | `free-api` | BuiltWith | Passive | free | Third-Party Services | Counts of technology types (e.g. "Analytics: 5"); **no product names** |
 | `trends-api` | BuiltWith | Passive | free | Third-Party Services | How widely a named technology is used |
 
+## Overlapping tools: the agent uses both
+
+Some allowed tools answer the same question. In OSINT you check one source against another (Anirban, Nov 15), so when both tools of a pair are loaded and the user didn't name a tool, the agent calls both in the same turn and adds one line to its answer: both sources agree, or "Sources differ:" with what each said, naming sources by provider (WhoisXML, Shodan), not by tool name. If the user names a tool, only that one is used; if the user asks for passive-only work, the live one is skipped. Pairs chosen by Micah, Dec 10 (#68). The code list is `_OVERLAPS` in `researcher/services/mcp_client.py`.
+
+| Question | Tools | Extra cost per question |
+|---|---|---|
+| Which IP(s) a hostname points to | `dns_lookup`, `shodan_dns_lookup` | none (Shodan DNS is free) |
+| Where an IP is located | `ipgeolocation`, `ip_lookup` | ≤1 Shodan query credit |
+| Who owns an IP or its network | `ip_netblocks`, `ip_lookup` | ≤1 Shodan query credit |
+| Which hostnames are on an IP | `reverse_dns_lookup`, `ip_lookup` | ≤1 Shodan query credit |
+| Is a domain or IP known-bad | `threat_intelligence`, `domain_reputation` | 1 more WhoisXML credit (both are low) |
+
+Left out: a certificate's other names (`ssl_certificates`) vs. `shodan_domain_info` (not a real subdomain list), and `email_verification` vs. `disposable_email_check` (would contact the mail server just to double-check).
+
 ## Not allowed yet
 
 | Tool(s) | Server | Cost | Why not | Allow when |
