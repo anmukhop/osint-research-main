@@ -2,7 +2,7 @@
 
 Design: research/taaf-agent-design.md, reworked to Anirban's Dec 3 changes
 (Dec 7): one merged agent, Context ON/OFF per session, event gate, technical
-runs only, banners with Open / Add to doc / Dismiss, Team final results doc.
+runs only, banners with Open / Add to doc / Dismiss, Team workspace doc.
 """
 
 import json
@@ -427,7 +427,7 @@ class LoopTests(TeammateBase):
         self.assertEqual(b.llm_impact, "big")
         content = llm.calls[0]["messages"][0]["content"]
         self.assertIn("alice Open", content)
-        self.assertIn("TEAM FINAL RESULTS DOC", content)
+        self.assertIn("TEAM WORKSPACE DOC", content)
         self.assertEqual(loop.tick(FakeLLM()), {})  # only once
 
     def test_impact_review_retries_then_gives_up(self):
@@ -560,7 +560,7 @@ class MergedAgentContextTests(TeammateBase):
 
 
 # ---------------------------------------------------------------------------
-# The Team final results doc
+# The Team workspace doc
 # ---------------------------------------------------------------------------
 
 class DocTests(TeammateBase):
@@ -823,7 +823,7 @@ class ViewTests(TeammateBase):
         self.assertContains(r, 'id="aiBanner"')
         self.assertContains(r, 'id="aiOpen"')
         self.assertContains(r, 'id="aiAddDoc"')
-        self.assertContains(r, "Team final results")
+        self.assertContains(r, "Team workspace")
         self.assertContains(r, 'id="docText"')
         for p in memory.SKILL_PROMPTS:
             self.assertContains(r, p)

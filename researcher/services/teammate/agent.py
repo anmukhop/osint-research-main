@@ -381,7 +381,7 @@ def review_impact(session: TeammateSession, llm) -> int:
     doc_text = (doc.text.strip() if doc else "") or "(empty)"
     user = ("=== TEAM GOAL ===\n" + (session.goal_text.strip() or "(none)")
             + "\n\n=== BANNERS ===\n" + "\n".join(listing)
-            + "\n\n=== TEAM FINAL RESULTS DOC (at the end) ===\n" + doc_text[:6000]
+            + "\n\n=== TEAM WORKSPACE DOC (at the end) ===\n" + doc_text[:6000]
             + "\n\n=== SESSION LOG ===\n" + _review_log_text(session))
     raw = _call(llm, system=prompts.REVIEW_SYSTEM_PROMPT, user=user, max_tokens=config.TURN_MAX_TOKENS)
     try:

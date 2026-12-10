@@ -366,7 +366,7 @@ class TeammateLogEntry(models.Model):
     KIND_CONTROL = 'control'        # researcher on/off, settings
     KIND_REVIEW = 'review'          # end-of-session impact review of banners
     KIND_GATE = 'gate'              # event-count gate checks (researchers only)
-    KIND_DOC = 'doc'                # AI writes into the Team final results doc
+    KIND_DOC = 'doc'                # AI writes into the Team workspace doc
     KIND_OPEN = 'open'              # someone opened an AI run
     KIND_CHOICES = [(k, k) for k in (
         KIND_EVENTS, KIND_HEARTBEAT, KIND_TURN, KIND_LOOKUP, KIND_BANNER,
@@ -480,7 +480,7 @@ class AiRunOpen(models.Model):
 
 
 class TeamDoc(models.Model):
-    """The Team final results doc: one shared, live, autosaved plain-text doc,
+    """The Team workspace doc: one shared, live, autosaved plain-text doc,
     written by both teammates and the AI; the team's graded output (Dec 3).
 
     One per study session; a team with no session running has one open doc

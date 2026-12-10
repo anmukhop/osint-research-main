@@ -4,7 +4,7 @@ One session = the researcher starts it in Context ON or Context OFF,
 participants work, the researcher stops it (Micah, Nov 24 and Dec 7, #81).
 The condition is per session, so a team can do one session in each
 (within-team design). Each session starts with a fresh log, memory and Team
-final results doc, and records the settings it ran with. Browsing capture is
+workspace doc, and records the settings it ran with. Browsing capture is
 on during every session, ON or OFF (Micah, Dec 7), so both conditions have
 the same activity data; only ON sessions have the AI loop.
 """

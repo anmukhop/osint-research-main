@@ -85,7 +85,7 @@ AI_RUNS_PASSIVE_ONLY = True
 LEADERSHIP_ENABLED = False
 
 # The doc and the workspace sync: how often the page checks for the
-# teammate's edits while the Team final results tab is open.
+# teammate's edits while the Team workspace tab is open.
 DOC_POLL_SECONDS = 3
 
 # How often the workspace page asks for new banners and searches, in seconds, and

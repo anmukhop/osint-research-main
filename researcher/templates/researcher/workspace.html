@@ -36,7 +36,7 @@
     }
 
     /* ---- Two-column workspace layout (Dec 3: the right-hand AI pane is gone;
-       the left pane has Recent searches | Team final results tabs) ---- */
+       the left pane has Recent searches | Team workspace tabs) ---- */
     .page {
       display: grid;
       grid-template-columns: 420px minmax(0, 1fr);
@@ -519,6 +519,14 @@
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
 
+    /* Each column scrolls on its own, so scrolling the results never moves
+       Recent searches off screen (Dr. Luther, Dec 8, #93). Wide screens only;
+       on narrow screens the columns stack and the page scrolls as before. */
+    @media (min-width: 901px) {
+      .page { height: 100vh; min-height: 0; grid-template-rows: auto auto minmax(0, 1fr); }
+      .history-col, .detail-col { min-height: 0; }
+    }
+
     @media (max-width: 900px) {
       .page { grid-template-columns: 1fr; }
       .context-col { border-top: 1px solid var(--border); }
@@ -639,11 +647,11 @@
     </div>
   </div>
 
-  <!-- =================== LEFT: RECENT SEARCHES | TEAM FINAL RESULTS (Dec 3) =================== -->
+  <!-- =================== LEFT: RECENT SEARCHES | TEAM WORKSPACE (Dec 3) =================== -->
   <main class="history-col">
     <div class="left-tabs" role="tablist">
       <button type="button" class="left-tab active" id="tabRecent" role="tab" aria-selected="true">Recent searches</button>
-      <button type="button" class="left-tab" id="tabDoc" role="tab" aria-selected="false">Team final results</button>
+      <button type="button" class="left-tab" id="tabDoc" role="tab" aria-selected="false">Team workspace</button>
     </div>
     <div class="left-panel" id="recentPanel">
     {% if queries %}
@@ -671,8 +679,8 @@
     {% endif %}
     </div>
     <div class="left-panel" id="docPanel" hidden>
-      <div class="doc-hint">One shared document for your team's final results. Both of you can type here at the same time; it saves automatically.</div>
-      <textarea class="doc-text" id="docText" spellcheck="true" placeholder="Write your team's final results here…" aria-label="Team final results"></textarea>
+      <div class="doc-hint">Your team's shared workspace: notes, leads and answers as you go. Both of you can type here at the same time; it saves automatically.</div>
+      <textarea class="doc-text" id="docText" spellcheck="true" placeholder="Write your team's notes, leads and answers here…" aria-label="Team workspace"></textarea>
       <div class="doc-status" id="docStatus"></div>
     </div>
   </main>
@@ -1409,6 +1417,7 @@
       window.history.pushState({ new: true }, '', url);
     }
     window.scrollTo({ top: 0 });
+    document.getElementById('detailCol').scrollTo({ top: 0 });
     queryInput.focus();
   }
   document.getElementById('newWorkspaceQuery').addEventListener('click', e => {
@@ -1604,7 +1613,7 @@
   tabRecent.addEventListener('click', () => showTab('recent'));
   tabDoc.addEventListener('click', () => showTab('doc'));
 
-  // ---- Team final results doc (Dec 3): shared, live, autosaved ----
+  // ---- Team workspace doc (Dec 3): shared, live, autosaved ----
   // The server merges both teammates' edits. Here we keep the last text we
   // got from the server (docBase) and its version; local typing is sent
   // after a short pause, one save at a time.

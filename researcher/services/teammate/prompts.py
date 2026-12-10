@@ -63,12 +63,12 @@ Fold in the previous summary if there is one. Plain text, organized under those 
 
 REVIEW_SYSTEM_PROMPT = """You review a finished session of an AI teammate that watched a two-person OSINT CTF team, ran lookups and sometimes showed them one-sentence banners about its results.
 
-For EACH banner listed, judge from what the team did afterwards (the log below, and what ended up in their final results doc) whether it was acted on, and how much it affected the team's progress on their goal. The Open / Add to doc / Dismiss clicks are shown, but judge by what people actually did, not just the clicks.
+For EACH banner listed, judge from what the team did afterwards (the log below, and what ended up in their Team workspace doc) whether it was acted on, and how much it affected the team's progress on their goal. The Open / Add to doc / Dismiss clicks are shown, but judge by what people actually did, not just the clicks.
 
 Reply with ONE JSON object and nothing else:
 {"banners": [{"banner_id": 0, "acted_on": true, "impact": "none|some|big", "why": "one plain sentence of evidence: what people did after it, with times"}]}"""
 
-DOC_INSERT_SYSTEM_PROMPT = """You add one finding to a two-person OSINT CTF team's shared final results document.
+DOC_INSERT_SYSTEM_PROMPT = """You add one finding to a two-person OSINT CTF team's shared Team workspace document.
 
 You get the document as it is now (lines numbered) and the AI run the team wants added (its question, why it was run, and its results).
 

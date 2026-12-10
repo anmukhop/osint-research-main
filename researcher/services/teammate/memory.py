@@ -156,7 +156,7 @@ def shared_context_for_team(team, user=None) -> str | None:
 
     Context ON (or no study session running, Micah Dec 7): the Team Goal, the
     AI teammate's rolling summary, the team's latest activity, and what is in
-    the Team final results doc, so it can answer the skill buttons ("What are
+    the Team workspace doc, so it can answer the skill buttons ("What are
     my teammates doing?") and help write the report.
     Context OFF: None. The agent answers each question without team context.
     """
@@ -190,7 +190,7 @@ def shared_context_for_team(team, user=None) -> str | None:
         f"=== TEAM GOAL (the CTF document the team is working on) ===\n{goal}\n"
         f"=== AI TEAMMATE'S SUMMARY OF THE SESSION SO FAR ===\n{summary}\n"
         "=== TEAM'S LATEST ACTIVITY (oldest first) ===\n" + ("\n".join(activity) or "(nothing yet)") + "\n"
-        f"=== TEAM FINAL RESULTS DOC (as it is now) ===\n{doc_text}"
+        f"=== TEAM WORKSPACE DOC (as it is now) ===\n{doc_text}"
     )
 
 
