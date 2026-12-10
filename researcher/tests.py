@@ -1102,6 +1102,45 @@ class AgentToolListTests(TestCase):
         self.assertIn("ALWAYS use 'free-api'", prompt)
 
 
+class OverlapRuleTests(TestCase):
+    """#68: when two loaded tools answer the same question, the agent uses both."""
+
+    def _prompt(self, names):
+        from researcher.services.mcp_client import OSINTMCPClient
+        client = OSINTMCPClient.__new__(OSINTMCPClient)
+        client._tool_to_server = {}
+        tools = [{"name": n, "description": "", "input_schema": {}} for n in names]
+        return client._planner_system_prompt(tools)
+
+    def test_pair_shown_when_both_tools_loaded(self):
+        prompt = self._prompt(["dns_lookup", "shodan_dns_lookup"])
+        self.assertIn("call BOTH tools", prompt)
+        self.assertIn("'dns_lookup' [WhoisXML] and 'shodan_dns_lookup' [Shodan]", prompt)
+        self.assertIn("never by tool name", prompt)
+        self.assertIn("Sources differ:", prompt)
+        self.assertIn("if the user names a tool or source, use only that one", prompt)
+
+    def test_no_rule_when_only_one_side_loaded(self):
+        prompt = self._prompt(["dns_lookup", "ipgeolocation", "threat_intelligence"])
+        self.assertNotIn("call BOTH tools", prompt)
+
+    def test_only_loaded_pairs_listed(self):
+        prompt = self._prompt(["ipgeolocation", "ip_lookup", "threat_intelligence"])
+        self.assertIn("'ipgeolocation' [WhoisXML] and 'ip_lookup' [Shodan]", prompt)
+        self.assertNotIn("domain_reputation", prompt)
+        self.assertNotIn("shodan_dns_lookup", prompt)
+
+    def test_all_five_pairs_with_every_tool(self):
+        from researcher.services.mcp_client import AGENT_ALLOWED_TOOLS, OSINTMCPClient
+        prompt = self._prompt(sorted(AGENT_ALLOWED_TOOLS))
+        for _, a, b in OSINTMCPClient._OVERLAPS:
+            self.assertIn(a, AGENT_ALLOWED_TOOLS)
+            self.assertIn(b, AGENT_ALLOWED_TOOLS)
+            self.assertIn(f"'{a}' [", prompt)
+            self.assertIn(a, OSINTMCPClient._OVERLAP_PROVIDERS)
+            self.assertIn(b, OSINTMCPClient._OVERLAP_PROVIDERS)
+
+
 class AgentToolReviewTests(TestCase):
     """The reviewed allowlist (docs/agent-tool-list.md), stealth mode, live-tool labels."""
 

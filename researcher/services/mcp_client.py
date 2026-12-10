@@ -784,6 +784,46 @@ RULES FOR THE FINAL ANSWER:
         ("shodan_domain_info", "- For subdomains of a domain, use 'shodan_domain_info'. It answers for the registered domain (e.g. vt.edu when asked about cs.vt.edu) and lists names without that ending, so for cs.vt.edu keep only names that are \"cs\" or end in \".cs\". If it says there are more results, say the list covers only the first page.\n"),
     )
 
+    # Tools that answer the same question (#68, Anirban Nov 15: in OSINT you
+    # verify with more than one source). When both are loaded and the user
+    # didn't name a tool, the agent calls both and says where they differ.
+    # Pairs chosen by Micah, Dec 10 (docs/agent-tool-list.md has the costs).
+    _OVERLAPS = (
+        ("which IP address(es) a hostname points to", "dns_lookup", "shodan_dns_lookup"),
+        ("where an IP address is located", "ipgeolocation", "ip_lookup"),
+        ("who owns an IP address or its network", "ip_netblocks", "ip_lookup"),
+        ("which hostnames are on an IP address", "reverse_dns_lookup", "ip_lookup"),
+        ("whether a domain or IP is known to be malicious or risky", "threat_intelligence", "domain_reputation"),
+    )
+    # Provider each overlap tool's data comes from, so the answer names
+    # sources the way an analyst would ("WhoisXML", not "dns_lookup").
+    _OVERLAP_PROVIDERS = {
+        "dns_lookup": "WhoisXML", "ipgeolocation": "WhoisXML", "ip_netblocks": "WhoisXML",
+        "threat_intelligence": "WhoisXML", "domain_reputation": "WhoisXML",
+        "shodan_dns_lookup": "Shodan", "ip_lookup": "Shodan", "reverse_dns_lookup": "Shodan",
+    }
+
+    def _overlap_rules(self, names: set) -> str:
+        pairs = [(q, a, b) for q, a, b in self._OVERLAPS if a in names and b in names]
+        if not pairs:
+            return ""
+        return (
+            "- Some questions can be answered by two tools. In OSINT you check one source "
+            "against another, so for these call BOTH tools in the same turn, compare the results, and in the "
+            "answer add one short line: either that both sources agree, or "
+            "\"Sources differ:\" with what each one said. Name each source by its provider "
+            "(shown in brackets below), never by tool name; when both come from the same "
+            "provider, use plain words instead (e.g. \"WhoisXML's threat check and its "
+            "reputation score\"). Exceptions: if the user names a "
+            "tool or source, use only that one; if the user asks for passive-only work, skip "
+            "the one that contacts live sites.\n"
+            + "".join(
+                f"  - For {q}: '{a}' [{self._OVERLAP_PROVIDERS[a]}] and "
+                f"'{b}' [{self._OVERLAP_PROVIDERS[b]}].\n"
+                for q, a, b in pairs
+            )
+        )
+
     _SERVER_LABELS = {
         "local": "Local server",
         "whoisxml": "WhoisXML API",
@@ -823,6 +863,7 @@ RULES FOR THE FINAL ANSWER:
             live_tools_rule = ""
         names = {t["name"] for t in tools}
         tool_rules = "".join(rule for tool, rule in self._TOOL_RULES if tool in names)
+        tool_rules += self._overlap_rules(names)
         missing = missing_api_keys()
         if missing:
             missing_keys = (
