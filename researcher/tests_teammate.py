@@ -942,6 +942,25 @@ class MergedAgentToolTests(TeammateSetup, TransactionTestCase):
         sessions.start(self.team, TeammateSession.CONDITION_OFF)
         self.assertIsNone(self.stream("add that to the doc")["extra_tools"])
 
+    def test_add_my_findings_button(self):
+        """Dec 11 (#81): the 'Add my findings to the doc' skill button, Context ON only."""
+        self.login(self.alice)
+        r = self.client.get(reverse("workspace"))
+        self.assertContains(r, f'data-skill="{memory.ADD_MY_FINDINGS_PROMPT}"')
+        self.assertContains(r, 'id="skillPromptsData"')  # follow-up skill buttons (Dec 11)
+        r = self.client.post("/parse/", json.dumps({"query": memory.ADD_MY_FINDINGS_PROMPT}),
+                             content_type="application/json")
+        self.assertTrue(r.json()["no_tool"])
+        kw = self.stream(memory.ADD_MY_FINDINGS_PROMPT)
+        from researcher.services.mcp_client import AGENT_ALLOWED_TOOLS
+        self.assertEqual(kw["exclude_tools"], frozenset(AGENT_ALLOWED_TOOLS))
+        self.assertEqual([t["name"] for t in kw["extra_tools"]], ["add_to_team_doc"])
+        self.assertIn(memory.ADD_MY_FINDINGS_PROMPT, kw["extra_system"])
+        self.assertIn("You are answering alice", kw["extra_system"])
+        sessions.stop(self.team)
+        sessions.start(self.team, TeammateSession.CONDITION_OFF)
+        self.assertNotContains(self.client.get(reverse("workspace")), "data-skill=")
+
     def test_agent_write_places_under_a_heading(self):
         doc = docs.doc_for_team(self.team)
         docs.save(doc, base_version=0, text="Part 1:\nPart 2:\n", user=self.alice)
