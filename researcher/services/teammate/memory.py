@@ -148,7 +148,11 @@ SKILL_PROMPTS = (
     "What are my teammates doing?",
     "Where should I work next?",
     "Summarize what the team has found so far.",
+    "Add my findings to the doc",
 )
+# The "Add to doc" skill button (Anirban, Dec 10; Micah, Dec 11): shows people
+# the agent can write findings into the Team workspace for them.
+ADD_MY_FINDINGS_PROMPT = SKILL_PROMPTS[3]
 
 
 def shared_context_for_team(team, user=None) -> str | None:
@@ -187,6 +191,11 @@ def shared_context_for_team(team, user=None) -> str | None:
         "'summarize what the team has found', or writing up findings); otherwise just answer the question. "
         "Talk about teammates by name only to describe what they did; never tell one person what to do. "
         "If asked to add or write something to the team doc, use the add_to_team_doc tool (short: 1-3 lines).\n"
+        f"If the question is exactly '{ADD_MY_FINDINGS_PROMPT}', call add_to_team_doc once with 1-3 lines of what "
+        "the person you are answering found (this conversation, and their own searches, agent answers and pages in "
+        "the activity below) "
+        "that is not already in the doc; put it under a matching heading if there is one. If they have found "
+        "nothing new, add nothing and say so in one sentence. Then reply in one sentence saying what you added.\n"
         f"=== TEAM GOAL (the CTF document the team is working on) ===\n{goal}\n"
         f"=== AI TEAMMATE'S SUMMARY OF THE SESSION SO FAR ===\n{summary}\n"
         "=== TEAM'S LATEST ACTIVITY (oldest first) ===\n" + ("\n".join(activity) or "(nothing yet)") + "\n"

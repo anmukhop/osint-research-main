@@ -1268,6 +1268,7 @@ def workspace(request):
         "study_session": study_session,
         "context_on": context_on,
         "skill_prompts": SKILL_PROMPTS if context_on else (),
+        "skill_prompts_list": list(SKILL_PROMPTS) if context_on else [],
     })
 
 

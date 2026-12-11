@@ -698,6 +698,7 @@
           <button class="search-btn" id="workspaceSearchBtn" type="submit">Send</button>
         </div>
       </form>
+      {{ skill_prompts_list|json_script:"skillPromptsData" }}
       {% if skill_prompts %}
       <div class="skill-row" id="skillRow">
         {% for p in skill_prompts %}<button type="button" class="skill-btn" data-skill="{{ p }}">{{ p }}</button>{% endfor %}
@@ -918,6 +919,7 @@
   let confirmedAction = null;
   let confirmedParams = null;
   let currentParentId = null;
+  const SKILL_PROMPTS = JSON.parse(document.getElementById('skillPromptsData').textContent);
   let eventSource = null;
   let isBusy = false;
 
@@ -1097,6 +1099,8 @@
           <input class="search-input" id="workspaceFollowupInput" type="text" placeholder="Ask a follow-up using this response as context..." autocomplete="off">
           <button class="search-btn" id="workspaceFollowupBtn" type="button">Send</button>
         </div>
+        ${SKILL_PROMPTS.length ? `<div class="skill-row">${SKILL_PROMPTS.map(p =>
+          `<button type="button" class="skill-btn" data-followup-skill="${escapeHtml(p)}">${escapeHtml(p)}</button>`).join('')}</div>` : ''}
       </div>
     `;
     detailPane.querySelectorAll('.thread-q').forEach(el => {
@@ -1122,6 +1126,14 @@
         live.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       };
       followBtn.addEventListener('click', submitFollowup);
+      // Skill buttons under a thread too (Micah, Dec 11): they ask as a
+      // follow-up, so "Add my findings to the doc" can use this thread.
+      detailPane.querySelectorAll('[data-followup-skill]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          followInput.value = btn.dataset.followupSkill;
+          followInput.focus();
+        });
+      });
       followInput.addEventListener('keydown', e => {
         if (e.key === 'Enter' && !e.shiftKey) {
           e.preventDefault();
