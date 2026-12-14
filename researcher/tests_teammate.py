@@ -760,11 +760,13 @@ class ViewTests(TeammateBase):
         sessions.stop(self.team)
         self.assertEqual(set(views.visible_queries(self.team, self.alice)), {mine, theirs, shown})  # like ON
         sessions.start(self.team, TeammateSession.CONDITION_OFF)
-        self.assertEqual(set(views.visible_queries(self.team, self.alice)), {mine})
+        # Dec 10: teammates share Recent searches in OFF too; AI teammate runs stay out.
+        self.assertEqual(set(views.visible_queries(self.team, self.alice)), {mine, theirs})
         self.login(self.alice)
         r = self.client.get(reverse("workspace"))
         self.assertContains(r, "alice-own-search")
-        self.assertNotContains(r, "bob-partner-search")
+        self.assertContains(r, "bob-partner-search")
+        self.assertNotContains(r, shown.user_query)
         self.assertNotContains(r, hidden.user_query)
         self.assertNotContains(r, memory.SKILL_PROMPTS[0])
         self.assertNotContains(r, "data-skill=")
