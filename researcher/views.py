@@ -367,7 +367,10 @@ def visible_queries(team, user, session=None):
     - Context ON, or no study session running (Micah, Dec 7): the whole
       team's searches, plus the AI teammate's runs that were shown as a banner
       (runs without a banner stay hidden).
-    - Context OFF: only this person's own searches.
+    - Context OFF: the whole team's searches too (Dec 10 study-design
+      meeting: teammates keep full awareness of each other in both versions;
+      only the agent loses context), but no AI teammate runs, so nothing
+      from an earlier Context ON session shows up in OFF.
     """
     from django.db.models import Q
     if session is None:
@@ -375,7 +378,7 @@ def visible_queries(team, user, session=None):
         session = active_session(team)
     base = Query.objects.filter(team=team).select_related("user").prefetch_related("tool_calls")
     if session is not None and not session.context_on:
-        return base.filter(user=user, teammate_session__isnull=True)
+        return base.filter(teammate_session__isnull=True, user__isnull=False)
     return base.filter(Q(teammate_session__isnull=True, user__isnull=False)
                        | Q(teammate_session__isnull=False, teammate_banners__isnull=False)).distinct()
 
