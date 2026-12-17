@@ -371,12 +371,17 @@ def visible_queries(team, user, session=None):
       meeting: teammates keep full awareness of each other in both versions;
       only the agent loses context), but no AI teammate runs, so nothing
       from an earlier Context ON session shows up in OFF.
+    - While a study session runs, only searches made since it started (Pilot 2,
+      Dec 16, #114: practice and Round 1 searches showed during Round 2). With
+      no session running, the whole history as before.
     """
     from django.db.models import Q
     if session is None:
         from .services.teammate.sessions import active_session
         session = active_session(team)
     base = Query.objects.filter(team=team).select_related("user").prefetch_related("tool_calls")
+    if session is not None:
+        base = base.filter(created_at__gte=session.started_at)
     if session is not None and not session.context_on:
         return base.filter(teammate_session__isnull=True, user__isnull=False)
     return base.filter(Q(teammate_session__isnull=True, user__isnull=False)
