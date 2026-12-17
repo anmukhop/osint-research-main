@@ -759,8 +759,15 @@ class ViewTests(TeammateBase):
         self.assertEqual(set(views.visible_queries(self.team, self.alice)), {mine, theirs, shown})
         sessions.stop(self.team)
         self.assertEqual(set(views.visible_queries(self.team, self.alice)), {mine, theirs, shown})  # like ON
+        Query.objects.filter(id__in=[mine.id, theirs.id, hidden.id, shown.id]).update(
+            created_at=timezone.now() - timedelta(minutes=5))
         sessions.start(self.team, TeammateSession.CONDITION_OFF)
         # Dec 10: teammates share Recent searches in OFF too; AI teammate runs stay out.
+        # #114: only this session's searches, so ask them again in the OFF session.
+        mine = self.ask(self.alice, "alice-own-search", duration_ms=1)
+        theirs = self.ask(self.bob, "bob-partner-search", duration_ms=1)
+        Query.objects.create(session=self.osint, user=None, team=self.team, teammate_session=self.session,
+                             user_query="hidden run", duration_ms=1)
         self.assertEqual(set(views.visible_queries(self.team, self.alice)), {mine, theirs})
         self.login(self.alice)
         r = self.client.get(reverse("workspace"))
@@ -770,6 +777,27 @@ class ViewTests(TeammateBase):
         self.assertNotContains(r, hidden.user_query)
         self.assertNotContains(r, memory.SKILL_PROMPTS[0])
         self.assertNotContains(r, "data-skill=")
+
+    def test_recent_searches_only_this_sessions(self):
+        # #114 (Pilot 2, Dec 16): practice and Round 1 searches showed during Round 2.
+        practice = self.ask(self.alice, "crosswind-practice", duration_ms=1)
+        round1_run = self.banner().query
+        Query.objects.filter(id__in=[practice.id, round1_run.id]).update(
+            created_at=timezone.now() - timedelta(minutes=30))
+        sessions.stop(self.team)
+        self.assertEqual(set(views.visible_queries(self.team, self.alice)), {practice, round1_run})  # no session: all
+        sessions.start(self.team, TeammateSession.CONDITION_ON)
+        round2 = self.ask(self.bob, "round-2-search", duration_ms=1)
+        self.assertEqual(set(views.visible_queries(self.team, self.alice)), {round2})
+        self.login(self.alice)
+        r = self.client.get(reverse("workspace"))
+        self.assertContains(r, "round-2-search")
+        self.assertNotContains(r, "crosswind-practice")
+        self.assertNotContains(r, round1_run.user_query)
+        rows = self.client.get(f"/teammate/state/?after=0&running={practice.id}").json()["queries"]
+        self.assertEqual([q["id"] for q in rows], [round2.id])
+        r = self.client.get(reverse("workspace") + f"?query_id={practice.id}")
+        self.assertNotContains(r, "crosswind-practice")
 
     def test_state_returns_new_searches_after_id(self):
         first = self.ask(self.alice, "first", duration_ms=1)
