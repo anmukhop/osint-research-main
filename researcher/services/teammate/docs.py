@@ -1,8 +1,8 @@
-"""The Team workspace doc (Anirban, Dec 3; Micah, Dec 7, #81).
+"""The Team workspace doc.
 
 One shared, live, autosaved plain-text doc per session (or one open doc per
 team when no session runs), written by both teammates and the AI. It is the
-team's graded output.
+team's final output.
 
 Editing: each browser sends its whole text plus the version it started from.
 The server merges it with whatever the teammate saved meanwhile (a character
@@ -187,8 +187,7 @@ def _ai_inserts(doc: TeamDoc):
 
 def runs_in_doc(doc: TeamDoc) -> dict[int, TeamDocVersion]:
     """Runs whose finding is in the doc right now, each with the insert that put it
-    there. A finding the team deleted is not listed, so it can be added again
-    (Micah, Dec 31)."""
+    there. A finding the team deleted is not listed, so it can be added again."""
     out = {}
     for v in _ai_inserts(doc):
         if v.source_query_id not in out and _still_there(v.inserted_text, doc.text):
@@ -197,12 +196,12 @@ def runs_in_doc(doc: TeamDoc) -> dict[int, TeamDocVersion]:
 
 
 def add_run_to_doc(team, run: Query, user, llm=None) -> tuple[TeamDoc, str, TeamDocVersion | None]:
-    """The AI writes a run's finding into the team's doc (Dec 3 spec).
+    """The AI writes a run's finding into the team's doc.
 
     If the doc has a structure, the model places it where it fits; otherwise
     it adds a short note (finding, evidence, result).
 
-    A run whose finding is already in the doc is not added twice (#110).
+    A run whose finding is already in the doc is not added twice.
     Returns (doc, passage, existing): existing is the earlier insert if there
     was one, and None if this call added the finding.
     """
@@ -269,8 +268,8 @@ def _already_added(doc: TeamDoc, run: Query, user, existing: TeamDocVersion):
 
 
 # ---------------------------------------------------------------------------
-# The middle agent writes into the doc when asked (Micah, Dec 7; Context ON
-# and no-session only)
+# The middle agent writes into the doc when asked (Context ON and
+# no-session only)
 # ---------------------------------------------------------------------------
 
 DOC_TOOL = {

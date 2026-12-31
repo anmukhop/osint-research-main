@@ -425,7 +425,7 @@ class TeamPersistenceTests(TestCase):
 
 
 class TeamNameLinkTests(TestCase):
-    """Micah, Dec 7: a team's name on the teams page opens its workspace."""
+    """A team's name on the teams page opens its workspace."""
 
     def setUp(self):
         User = get_user_model()
@@ -737,7 +737,7 @@ class QueryApprovalAndCancellationTests(TestCase):
         self.assertNotContains(response, "railway.app")
         self.assertContains(response, "detailPane")
         self.assertContains(response, "workspace-query-data")
-        self.assertContains(response, "AI teammate")  # replaced Team Context (#81)
+        self.assertContains(response, "AI teammate")
 
     def test_parse_query_returns_brief_multi_tool_plan(self):
         class FakeMessages:
@@ -1055,7 +1055,7 @@ class AgentToolListTests(TestCase):
         self.assertIn("no tool servers are connected", prompt)
 
     def test_planner_prompt_without_keys_names_no_keyed_tools(self):
-        """#92: with no API keys, only keyless tools load; the prompt must not
+        """With no API keys, only keyless tools load; the prompt must not
         describe Shodan, WhoisXML or BuiltWith tools, and must name the missing keys."""
         import os
         from unittest import mock
@@ -1103,7 +1103,7 @@ class AgentToolListTests(TestCase):
 
 
 class OverlapRuleTests(TestCase):
-    """#68: when two loaded tools answer the same question, the agent uses both."""
+    """When two loaded tools answer the same question, the agent uses both."""
 
     def _prompt(self, names):
         from researcher.services.mcp_client import OSINTMCPClient
@@ -1412,7 +1412,7 @@ class EmailBreachCheckTests(TestCase):
 
 
 class LockdownTests(TestCase):
-    """Sign-up code, /admin/ on localhost only, daily search cap (#75)."""
+    """Sign-up code, /admin/ on localhost only, daily search cap."""
 
     def _signup(self, code=None):
         data = {"username": "newperson", "password1": "x7!kLm#29qPz", "password2": "x7!kLm#29qPz"}
@@ -1497,7 +1497,7 @@ class LockdownTests(TestCase):
 
 
 class WhoisxmlBackupKeyRotationTests(TestCase):
-    """#69: WhoisXML cycles through a list of backup keys. Fake connections
+    """WhoisXML cycles through a list of backup keys. Fake connections
     only; nothing here reaches WhoisXML or spends credits."""
 
     def setUp(self):

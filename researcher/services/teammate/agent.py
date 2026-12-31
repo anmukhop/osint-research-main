@@ -1,7 +1,6 @@
 """One AI-teammate turn, its firing rules, banners and lookups.
 
-Design: research/taaf-agent-design.md (#80), reworked to Anirban's Dec 3
-changes (#81, Dec 7). The event gate (events.gate) decides when the agent may
+The event gate (events.gate) decides when the agent may
 start a run; the agent decides what to look up and whether its result is
 worth a banner; the code enforces the threshold and the safety limits (every
 banner reports a finished run, one banner per 2 minutes, never repeat a
@@ -49,7 +48,7 @@ class TurnResult:
 # LLM helpers
 # ---------------------------------------------------------------------------
 
-EMPTY_REPLY_RETRIES = 1  # VT ARC sometimes returns an empty reply (~1 in 20 calls, Nov 24-25)
+EMPTY_REPLY_RETRIES = 1  # some providers occasionally return an empty reply
 
 
 def _call(llm, *, system: str, user: str, max_tokens: int) -> str:
@@ -116,7 +115,7 @@ def block_reason(session: TeammateSession, banner: dict | None, confidence: int,
         return "no banner text"
     btype = banner.get("type") or TeammateBanner.TYPE_TECHNICAL
     if btype == TeammateBanner.TYPE_LEADERSHIP and not config.LEADERSHIP_ENABLED:
-        return "leadership banners are off (future work)"
+        return "leadership banners are off"
     if btype not in (TeammateBanner.TYPE_TECHNICAL, TeammateBanner.TYPE_LEADERSHIP):
         return f"unknown banner type {btype!r}"
     if btype == TeammateBanner.TYPE_LEADERSHIP and banner.get("leadership_kind") not in config.LEADERSHIP_KINDS:
@@ -161,7 +160,7 @@ def show_banner(session: TeammateSession, banner: dict, confidence: int,
     """Put a banner on both teammates' screens, replacing any current one.
 
     The banner's run now shows in the team's Recent searches (runs without a
-    shown banner stay hidden: Micah, Dec 7)."""
+    shown banner stay hidden)."""
     now = timezone.now()
     text = " ".join(str(banner["text"]).split())
     for old in session.banners.filter(replaced_at__isnull=True):
@@ -209,7 +208,7 @@ def _osint_session(session: TeammateSession) -> OsintSession:
 
 
 def excluded_tools() -> frozenset:
-    """Tools the AI's own runs may not use: passive lookups only (Dec 3)."""
+    """Tools the AI's own runs may not use: passive lookups only."""
     if not config.AI_RUNS_PASSIVE_ONLY:
         return frozenset()
     from researcher.services.mcp_client import LIVE_CONTACT_TOOLS
@@ -332,7 +331,7 @@ def run_turn(session: TeammateSession, llm, *, tool_list: str, now_text: str,
 
 
 # ---------------------------------------------------------------------------
-# End-of-session impact review (Micah, Nov 25)
+# End-of-session impact review
 # ---------------------------------------------------------------------------
 
 REVIEW_ENTRY_CHARS = 600

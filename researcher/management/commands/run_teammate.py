@@ -1,6 +1,6 @@
 """Run the AI teammate loop: `python manage.py run_teammate`.
 
-A separate process from the web server (Micah, Nov 24, #81), so it can be
+A separate process from the web server, so it can be
 restarted on its own and a crash doesn't take the site down.
 scripts/share_with_ngrok.sh starts it next to the server.
 """

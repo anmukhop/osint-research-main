@@ -1,7 +1,6 @@
-"""Tests for the AI teammate and study sessions (#81).
+"""Tests for the AI teammate and study sessions.
 
-Design: research/taaf-agent-design.md, reworked to Anirban's Dec 3 changes
-(Dec 7): one merged agent, Context ON/OFF per session, event gate, technical
+Covers: one shared agent, Context ON/OFF per session, event gate, technical
 runs only, banners with Open / Add to doc / Dismiss, Team workspace doc.
 """
 
@@ -189,7 +188,7 @@ class GateTests(TeammateBase):
         self.assertIn("fewer than 2 team queries", g.describe())
 
     def test_events_count_since_session_start_not_only_last_two_minutes(self):
-        # #91 (Micah, Dec 7): the 5 events count over the whole session.
+        # The 5 events count over the whole session.
         old = timezone.now() - timedelta(seconds=config.GATE_WINDOW_SECONDS + 600)
         TeammateSession.objects.filter(id=self.session.id).update(started_at=old - timedelta(minutes=1))
         for _ in range(3):
@@ -813,7 +812,7 @@ class ViewTests(TeammateBase):
         self.assertIsNone(state["banner"])
 
     def test_recent_searches_show_relative_time(self):
-        # #69: Recent searches carry a timestamp the page turns into "3 min ago".
+        # Recent searches carry a timestamp the page turns into "3 min ago".
         q = self.ask(self.alice, "alice-timed-search", duration_ms=1)
         self.login(self.alice)
         r = self.client.get(reverse("workspace"))
@@ -822,7 +821,7 @@ class ViewTests(TeammateBase):
         self.assertContains(r, "function relativeTime(")
 
     def test_new_search_stays_on_the_team_page(self):
-        # Micah, Dec 7: "+ New search" clears the middle column instead of going home.
+        # "+ New search" clears the middle column instead of going home.
         self.login(self.alice)
         r = self.client.get(reverse("workspace") + "?new=1")
         self.assertEqual(r.status_code, 200)
@@ -841,8 +840,8 @@ class ViewTests(TeammateBase):
         Query.objects.filter(id__in=[mine.id, theirs.id, hidden.id, shown.id]).update(
             created_at=timezone.now() - timedelta(minutes=5))
         sessions.start(self.team, TeammateSession.CONDITION_OFF)
-        # Dec 10: teammates share Recent searches in OFF too; AI teammate runs stay out.
-        # #114: only this session's searches, so ask them again in the OFF session.
+        # Teammates share Recent searches in OFF too; AI teammate runs stay out.
+        # Only this session's searches show, so ask them again in the OFF session.
         mine = self.ask(self.alice, "alice-own-search", duration_ms=1)
         theirs = self.ask(self.bob, "bob-partner-search", duration_ms=1)
         Query.objects.create(session=self.osint, user=None, team=self.team, teammate_session=self.session,
@@ -858,7 +857,7 @@ class ViewTests(TeammateBase):
         self.assertNotContains(r, "data-skill=")
 
     def test_recent_searches_only_this_sessions(self):
-        # #114 (Pilot 2, Dec 16): practice and Round 1 searches showed during Round 2.
+        # Searches from before the session, or from an earlier one, must not show.
         practice = self.ask(self.alice, "crosswind-practice", duration_ms=1)
         round1_run = self.banner().query
         Query.objects.filter(id__in=[practice.id, round1_run.id]).update(
@@ -952,7 +951,7 @@ class ViewTests(TeammateBase):
 
 @override_settings(ALLOWED_HOSTS=["testserver"])
 class CaptureTests(TeammateBase):
-    """Browsing capture runs during every session, ON or OFF (Micah, Dec 7)."""
+    """Browsing capture runs during every session, ON or OFF."""
 
     def _login(self, user):
         self.client.force_login(user)
@@ -1006,7 +1005,7 @@ class HelperTests(TestCase):
 
 @override_settings(ALLOWED_HOSTS=["testserver"])
 class MergedAgentToolTests(TeammateSetup, TransactionTestCase):
-    """Dec 7 follow-ups: skill buttons run no lookups; the agent can write to the doc (ON only)."""
+    """Skill buttons run no lookups; the agent can write to the doc (ON only)."""
 
     def login(self, user):
         self.client.force_login(user)
@@ -1052,11 +1051,11 @@ class MergedAgentToolTests(TeammateSetup, TransactionTestCase):
         self.assertIsNone(self.stream("add that to the doc")["extra_tools"])
 
     def test_add_my_findings_button(self):
-        """Dec 11 (#81): the 'Add my findings to the doc' skill button, Context ON only."""
+        """The 'Add my findings to the doc' skill button, Context ON only."""
         self.login(self.alice)
         r = self.client.get(reverse("workspace"))
         self.assertContains(r, f'data-skill="{memory.ADD_MY_FINDINGS_PROMPT}"')
-        self.assertContains(r, 'id="skillPromptsData"')  # follow-up skill buttons (Dec 11)
+        self.assertContains(r, 'id="skillPromptsData"')  # follow-up skill buttons
         r = self.client.post("/parse/", json.dumps({"query": memory.ADD_MY_FINDINGS_PROMPT}),
                              content_type="application/json")
         self.assertTrue(r.json()["no_tool"])

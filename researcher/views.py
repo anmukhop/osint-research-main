@@ -278,8 +278,7 @@ class SignupForm(UserCreationForm):
 
 def _team_capture_on(team) -> bool:
     """Browsing capture is per team and tied to the study session: on while a
-    session runs, in Context ON and Context OFF alike (Micah, Nov 24 and
-    Dec 7, #81), off otherwise. Replaces the per-participant switch."""
+    session runs, in Context ON and Context OFF alike, off otherwise."""
     if team is None:
         return False
     from .services.teammate.sessions import active_session
@@ -362,18 +361,18 @@ class TeamAwareLoginView(LoginView):
 
 
 def visible_queries(team, user, session=None):
-    """What Recent searches shows (Dec 3 spec, #81).
+    """What Recent searches shows.
 
-    - Context ON, or no study session running (Micah, Dec 7): the whole
+    - Context ON, or no study session running: the whole
       team's searches, plus the AI teammate's runs that were shown as a banner
       (runs without a banner stay hidden).
-    - Context OFF: the whole team's searches too (Dec 10 study-design
-      meeting: teammates keep full awareness of each other in both versions;
-      only the agent loses context), but no AI teammate runs, so nothing
+    - Context OFF: the whole team's searches too (teammates keep
+      full awareness of each other in both conditions; only the agent loses
+      context), but no AI teammate runs, so nothing
       from an earlier Context ON session shows up in OFF.
-    - While a study session runs, only searches made since it started (Pilot 2,
-      Dec 16, #114: practice and Round 1 searches showed during Round 2). With
-      no session running, the whole history as before.
+    - While a study session runs, only searches made since it started, so an
+      earlier session's searches don't show. With no session running, the
+      whole history.
     """
     from django.db.models import Q
     if session is None:
@@ -671,7 +670,7 @@ def team_switch(request, team_id: int):
     )
     _set_active_team(request, team)
     if request.POST.get("next") == "workspace":
-        # Clicking a team's name on the teams page goes straight in (Micah, Dec 7).
+        # Clicking a team's name on the teams page goes straight in.
         return redirect("workspace")
     messages.success(request, f"Switched to '{team.name}'.")
     return redirect("teams_list")
@@ -695,8 +694,7 @@ def parse_query(request):
         if not user_query:
             return JsonResponse({"error": "Please enter a query"}, status=400)
 
-        # Skill buttons answer from team context, with no lookups (Micah, Dec 7:
-        # "Where should I work next?" took 55 s and 6 lookups).
+        # Skill buttons answer from team context, with no lookups, so they are quick.
         if user_query in SKILL_PROMPTS:
             return JsonResponse({
                 "success": True, "no_tool": True, "interpreted_action": "", "interpreted_params": {},
@@ -979,9 +977,9 @@ def search_stream(request):
             except Exception:
                 logger.exception("Failed to write ToolCall row")
 
-    # One merged agent (Dec 3): in Context ON (or with no study session) it
-    # reads the Team Goal, the AI teammate's summary, the team's latest
-    # activity and the doc; in Context OFF it gets no team context (#81).
+    # In Context ON (or with no study session) it
+    # the agent reads the Team Goal, the AI teammate's summary, the team's latest
+    # activity and the doc; in Context OFF it gets no team context.
     shared_memory = None
     if active_team is not None:
         try:
@@ -991,7 +989,7 @@ def search_stream(request):
             logger.exception("search_stream: could not load AI teammate memory")
 
     # Context ON / no session: the agent can write to the team doc when asked
-    # (Micah, Dec 7; not in Context OFF). Skill buttons run no lookups.
+    # (not in Context OFF). Skill buttons run no lookups.
     extra_tools, extra_handler, exclude = None, None, None
     if active_team is not None and shared_memory is not None:
         from .services.teammate import docs as team_docs
@@ -1217,32 +1215,7 @@ def workspace(request):
 
     member_count = TeamMembership.objects.filter(team=active_team).count()
 
-    context_aware_enabled = _team_capture_on(active_team)  # per team now (#81)
-
-    # Team Context is replaced by the AI teammate (#81, Micah Nov 24): the old
-    # refresh-on-page-load is commented out, not deleted, so Anirban can compare.
-    browsing_summary = {}
-    #
-    # # Only load / refresh the browsing summary when context mode is ON.
-    # browsing_summary = {}
-    # if context_aware_enabled:
-    #     from .services.browsing_summary import is_summary_stale, get_cached_summary, refresh_team_context
-    #     try:
-    #         if is_summary_stale(active_team):
-    #             browsing_summary = refresh_team_context(
-    #                 active_team,
-    #                 requesting_user=request.user,
-    #                 auto_run_callback=lambda suggestion: _auto_run_context_suggestion(
-    #                     request,
-    #                     active_team,
-    #                     suggestion,
-    #                 ),
-    #             )
-    #         else:
-    #             browsing_summary = get_cached_summary(active_team)
-    #     except Exception:
-    #         logger.exception("browsing context refresh failed, using cached or empty")
-    #         browsing_summary = get_cached_summary(active_team)
+    context_aware_enabled = _team_capture_on(active_team)  # per team
 
     from .services.teammate.sessions import active_session
     study_session = active_session(active_team)
@@ -1269,7 +1242,6 @@ def workspace(request):
         "query_payloads": query_payloads,
         "selected_query_id": selected_query_id,
         "member_count": member_count,
-        "browsing_summary": browsing_summary,
         "context_aware_enabled": context_aware_enabled,
         "teammate_poll_ms": teammate_config.POLL_SECONDS * 1000,
         "doc_poll_ms": teammate_config.DOC_POLL_SECONDS * 1000,
@@ -1450,7 +1422,7 @@ def extension_status(request):
         "username": request.user.username,
         "team_name": active_team.name if active_team else None,
         "team_id": active_team.id if active_team else None,
-        # Per team, on while the researcher has the AI teammate on (#81).
+        # Per team, on while a study session runs.
         "context_aware_enabled": _team_capture_on(active_team),
     })
     return _extension_cors(resp, request)
@@ -1465,10 +1437,8 @@ def extension_toggle(request):
     """
     if not request.user.is_authenticated:
         return JsonResponse({"error": "Not authenticated"}, status=401)
-    # Capture is per team and controlled by the researcher now (#81); the old
-    # per-participant toggle is commented out and this just reports the state.
-    # current = request.session.get(CONTEXT_AWARE_SESSION_KEY, False)
-    # request.session[CONTEXT_AWARE_SESSION_KEY] = not current
+    # Capture is per team and controlled by the researcher, so this
+    # just reports the state.
     return JsonResponse({
         "context_aware_enabled": _team_capture_on(_get_active_team(request)),
         "controlled_by": "researcher",
@@ -1499,7 +1469,7 @@ def extension_events_create(request):
 
     active_team = _get_active_team(request)
 
-    # Store nothing while the team's capture is off (#81).
+    # Store nothing while the team's capture is off.
     if not _team_capture_on(active_team):
         resp = JsonResponse({"created": False, "capture": "off"})
         return _extension_cors(resp, request)

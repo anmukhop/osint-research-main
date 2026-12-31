@@ -68,7 +68,7 @@ export CSRF_TRUSTED_ORIGINS="http://localhost:$PORT,http://127.0.0.1:$PORT,$URL"
 "$PYTHON" manage.py runserver "$PORT" > server.log 2>&1 &
 DJANGO_PID=$!
 
-# The AI teammate loop runs as its own process (#81), so it can be restarted
+# The AI teammate loop runs as its own process, so it can be restarted
 # without touching the site. Turn it on per team at http://localhost:$PORT/researcher/
 "$PYTHON" manage.py run_teammate > teammate.log 2>&1 &
 TEAMMATE_PID=$!

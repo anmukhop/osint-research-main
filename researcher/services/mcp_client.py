@@ -75,7 +75,7 @@ if STEALTH:
     AGENT_ALLOWED_TOOLS = AGENT_ALLOWED_TOOLS - LIVE_CONTACT_TOOLS
 
 # Tool servers that only load when their API key is set (see
-# get_default_servers), with what the agent can't do without them (#92).
+# get_default_servers), with what the agent can't do without them.
 KEYED_SERVERS = (
     ("WHOISXML_API_KEY", "WhoisXML API (WHOIS, DNS records, IP geolocation and netblocks, threat intelligence, SSL certificates, email verification, domain reputation)"),
     ("SHODAN_API_KEY", "Shodan (host and IP lookups, subdomains, DNS, CVE lookups)"),
@@ -311,7 +311,7 @@ class OSINTMCPClient:
         self._all_tools: list[dict] = []
         self._connected = False
 
-        # WhoisXML backup keys (#69): tried in order, one at a time, each time
+        # WhoisXML backup keys: tried in order, one at a time, each time
         # the current key fails. _whoisxml_backup_attempted turns True once
         # every backup has been used, so no more swaps happen.
         self._whoisxml_backup_attempted = False
@@ -769,7 +769,7 @@ RULES FOR WHEN NO TOOL FITS:
 - Do NOT fabricate results. Do NOT guess. Do NOT call an unrelated tool as a consolation.
 {missing_keys}
 RULES FOR THE FINAL ANSWER:
-- Be concise and factual. Keep it short by default: at most about 150 words, in plain everyday words, unless the user asks for a full write-up, a table of everything, or more detail (Micah, Dec 7: "answer concisely" still got ~350 words).
+- Be concise and factual. Keep it short by default: at most about 150 words, in plain everyday words, unless the user asks for a full write-up, a table of everything, or more detail.
 - Only report data actually present in the tool results.
 - Do NOT invent URLs, profile links, counts, dates, or identifiers.
 - Do NOT include "Key Insights" or "Recommended Next Steps" sections.
@@ -777,17 +777,17 @@ RULES FOR THE FINAL ANSWER:
 - Group related findings when presenting multiple tool results.
 """
 
-    # Rules that name one tool: shown only when that tool is loaded (#92), so
+    # Rules that name one tool: shown only when that tool is loaded, so
     # the prompt never points the agent at a tool that isn't there.
     _TOOL_RULES = (
         ("free-api", "- For technology stack lookups, ALWAYS use 'free-api'.\n"),
         ("shodan_domain_info", "- For subdomains of a domain, use 'shodan_domain_info'. It answers for the registered domain (e.g. vt.edu when asked about cs.vt.edu) and lists names without that ending, so for cs.vt.edu keep only names that are \"cs\" or end in \".cs\". If it says there are more results, say the list covers only the first page.\n"),
     )
 
-    # Tools that answer the same question (#68, Anirban Nov 15: in OSINT you
-    # verify with more than one source). When both are loaded and the user
+    # Tools that answer the same question (in OSINT you verify
+    # with more than one source). When both are loaded and the user
     # didn't name a tool, the agent calls both and says where they differ.
-    # Pairs chosen by Micah, Dec 10 (docs/agent-tool-list.md has the costs).
+    # Costs are in docs/agent-tool-list.md.
     _OVERLAPS = (
         ("which IP address(es) a hostname points to", "dns_lookup", "shodan_dns_lookup"),
         ("where an IP address is located", "ipgeolocation", "ip_lookup"),
@@ -895,13 +895,13 @@ RULES FOR THE FINAL ANSWER:
         Process a natural language query using Claude and MCP tools.
 
         `extra_tools` / `extra_tool_handler`: platform tools that are not MCP
-        tools (e.g. writing to the Team workspace doc, #81 Dec 7). The
+        tools (e.g. writing to the Team workspace doc). The
         handler is called as handler(name, args) and returns the result.
 
         `extra_system` is appended to the planner's system prompt; the AI
-        teammate uses it to share its memory with the query agent (#81).
+        teammate uses it to share its memory with the query agent.
         `exclude_tools` hides tools for this one query (the AI teammate's own
-        runs are passive only: no LIVE_CONTACT_TOOLS, Dec 3 spec).
+        runs are passive only: no LIVE_CONTACT_TOOLS).
 
         Agentic loop: Claude may call zero or more tools across multiple turns.
         Terminates when Claude responds with text only, when MAX_AGENT_TURNS
@@ -1063,7 +1063,7 @@ RULES FOR THE FINAL ANSWER:
 
                         parsed, had_error, err_msg, raised = await _invoke_and_parse()
 
-                        # WhoisXML backup-key rotation (#69): if this was a
+                        # WhoisXML backup-key rotation: if this was a
                         # whoisxml tool that failed with what looks like an
                         # auth or rate-limit problem, swap to the next backup
                         # key and retry; repeat until a key works or none
