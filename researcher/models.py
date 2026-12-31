@@ -64,7 +64,7 @@ class Query(models.Model):
         related_name='lookups',
     )
     # Why the AI teammate ran this lookup (its own words), shown with the run
-    # when a participant opens it (Dec 3 spec: steps, tool calls, reasoning).
+    # when a participant opens it (steps, tool calls, reasoning).
     ai_reason = models.TextField(blank=True, default='')
     parent_query = models.ForeignKey(
         'self',
@@ -153,7 +153,7 @@ class Team(models.Model):
     )
     # "Team Goal": the CTF document exactly as participants get it, pasted by
     # the researcher on the localhost-only researcher page. The AI teammate
-    # reads it at the top of every turn (research/taaf-agent-design.md).
+    # reads it at the top of every turn.
     goal_text = models.TextField(blank=True, default='')
 
     class Meta:
@@ -288,17 +288,17 @@ class BrowsingTeamSummary(models.Model):
         return f"BrowsingTeamSummary(team={self.team_id})"
 
 # ---------------------------------------------------------------------------
-# AI teammate (ticket #81; design in research/taaf-agent-design.md)
+# AI teammate
 # ---------------------------------------------------------------------------
 
 class TeammateSession(models.Model):
     """One study session for one team, in one condition.
 
     The researcher starts a session in Context ON or Context OFF (on the
-    localhost-only researcher page) and stops it at the end (Dec 7: the
-    condition is set per session, so one team can do one session in each:
-    within-team design). Each session has its own log, memory and Team final
-    results doc, and records the settings it ran with.
+    localhost-only researcher page) and stops it at the end. The condition is
+    set per session, so one team can do one session in each. Each session has
+    its own log, memory and Team workspace doc, and records the settings it
+    ran with.
     """
     CONDITION_ON = 'on'
     CONDITION_OFF = 'off'
@@ -317,8 +317,7 @@ class TeammateSession(models.Model):
     goal_text = models.TextField(blank=True)
     settings = models.JSONField(default=dict)
 
-    # Working memory (the full log lives in TeammateLogEntry). The Nov 24
-    # checklist was removed for good (Anirban, Dec 3).
+    # Working memory (the full log lives in TeammateLogEntry).
     summary = models.TextField(blank=True)  # compacted older half of the log
     summary_through_id = models.BigIntegerField(default=0)  # last log id folded into summary
     # Rolling summary of the whole session so far, rewritten every 5 minutes
@@ -401,11 +400,11 @@ class TeammateBanner(models.Model):
     text = models.TextField()
     confidence = models.IntegerField()
     replaced_at = models.DateTimeField(null=True, blank=True)
-    # The AI run this banner reports (Dec 3 spec: every banner comes from a run;
-    # Open shows it). Null only for Nov 2026 banners.
+    # The AI run this banner reports (every banner comes from a run; Open
+    # shows it). Null only for banners from an earlier version.
     query = models.ForeignKey(Query, on_delete=models.SET_NULL, null=True, blank=True,
                               related_name='teammate_banners')
-    # End-of-session impact review (Micah, Nov 25): one model pass over the
+    # End-of-session impact review: one model pass over the
     # whole log once the researcher turns the AI teammate off. Separate from
     # the Accept/Dismiss clicks, which are the in-session measure.
     llm_acted_on = models.BooleanField(null=True, blank=True)
@@ -420,8 +419,8 @@ class TeammateBanner(models.Model):
 class TeammateBannerReaction(models.Model):
     """One participant's click on a banner: Open, Add to doc or Dismiss.
 
-    Any click closes the banner for that person (Micah, Dec 7), so there is at
-    most one per person per banner. Accept is the Nov 2026 button (old data).
+    Any click closes the banner for that person, so there is at most one per
+    person per banner. Accept is a button from an earlier version (old data).
     """
     ACTION_DISMISS = 'dismiss'
     ACTION_OPEN = 'open'
@@ -443,8 +442,8 @@ class TeammateBannerReaction(models.Model):
 
 
 class TeammateChatMessage(models.Model):
-    """The Nov 2026 right-hand AI teammate chat (removed Dec 7: the agent
-    merged into the query agent). The table stays so old sessions keep their data."""
+    """Chat messages from an earlier version, which had a separate AI teammate
+    chat. The table stays so old sessions keep their data."""
     id = models.BigAutoField(primary_key=True)
     session = models.ForeignKey(TeammateSession, on_delete=models.CASCADE, related_name='chat')
     created_at = models.DateTimeField(auto_now_add=True)
@@ -457,7 +456,7 @@ class TeammateChatMessage(models.Model):
 
 
 class AiRunOpen(models.Model):
-    """Someone opened an AI run (Dec 3 spec: log every opening, who, when,
+    """Someone opened an AI run (every opening is logged: who, when,
     which banner), from the banner's Open button or from Recent searches."""
     SOURCE_BANNER = 'banner'
     SOURCE_RECENT = 'recent'
@@ -481,7 +480,7 @@ class AiRunOpen(models.Model):
 
 class TeamDoc(models.Model):
     """The Team workspace doc: one shared, live, autosaved plain-text doc,
-    written by both teammates and the AI; the team's graded output (Dec 3).
+    written by both teammates and the AI; the team's final output.
 
     One per study session; a team with no session running has one open doc
     (session null) for normal use.
@@ -522,7 +521,7 @@ class TeamDocVersion(models.Model):
     source_query = models.ForeignKey(Query, on_delete=models.SET_NULL, null=True, blank=True,
                                      related_name='doc_versions')
     inserted_text = models.TextField(blank=True)  # for AI inserts and AI pastes: the passage
-    # For AI inserts: who clicked Add to doc (null on rows from before Dec 31, 2026).
+    # For AI inserts: who clicked Add to doc (null on rows saved before this was recorded).
     requested_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True,
                                      related_name='requested_doc_versions')
     created_at = models.DateTimeField(auto_now_add=True)

@@ -1,4 +1,4 @@
-"""The AI teammate's context log, Claude Code style (taaf-agent-design.md).
+"""The AI teammate's context log.
 
 1. Fixed top: frozen instructions + Team Goal (prompts.py). Never summarized.
 2. Running log: TeammateLogEntry rows after `summary_through_id`.
@@ -36,7 +36,7 @@ def _render_entry(e: TeammateLogEntry) -> str:
     text = e.text
     if e.kind == TeammateLogEntry.KIND_BLOCKED:
         # Never tell the agent why (threshold, 2-minute limit...), or it learns
-        # to aim for the cutoff (Nov 24 test: every banner at exactly 90).
+        # to aim for the cutoff.
         text = "your proposed banner was not shown"
     return f"[{timezone.localtime(e.created_at):%H:%M:%S}] {e.kind.upper()}: {text}"
 
@@ -150,15 +150,15 @@ SKILL_PROMPTS = (
     "Summarize what the team has found so far.",
     "Add my findings to the doc",
 )
-# The "Add to doc" skill button (Anirban, Dec 10; Micah, Dec 11): shows people
+# The "Add to doc" skill button: shows people
 # the agent can write findings into the Team workspace for them.
 ADD_MY_FINDINGS_PROMPT = SKILL_PROMPTS[3]
 
 
 def shared_context_for_team(team, user=None) -> str | None:
-    """What the middle agent reads before answering (Dec 3: one merged agent).
+    """What the middle agent reads before answering.
 
-    Context ON (or no study session running, Micah Dec 7): the Team Goal, the
+    Context ON (or no study session running): the Team Goal, the
     AI teammate's rolling summary, the team's latest activity, and what is in
     the Team workspace doc, so it can answer the skill buttons ("What are
     my teammates doing?") and help write the report.

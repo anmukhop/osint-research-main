@@ -1,7 +1,7 @@
-"""Collect new participant activity, and the event gate (Dec 3 changes, #81).
+"""Collect new participant activity, and the event gate.
 
-Two event types only (Anirban, Dec 3): browser-extension events, and "chat":
-each teammate's questions to the middle agent (Micah, Dec 7). The agent also
+Two event types only: browser-extension events, and "chat":
+each teammate's questions to the middle agent. The agent also
 reads short summaries of those answers and the banner clicks, but those are
 not events for the gate. Sources are read by id cursors stored on the
 session, so a turn that runs long simply folds everything that arrived
@@ -147,7 +147,7 @@ class Gate:
 
 
 def gate(session: TeammateSession, now: datetime | None = None) -> Gate:
-    """Anirban's event-count gate (Dec 3), as Micah worded it (Dec 7, #91).
+    """The event-count gate: may the agent start a run now?
 
     Events = browser-extension events + teammates' questions to the middle
     agent. All must hold: at least GATE_MIN_EVENTS events since the session

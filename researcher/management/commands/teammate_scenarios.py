@@ -1,9 +1,8 @@
-"""Staged leadership-intervention tests for the AI teammate (#81, Nov 25).
+"""Staged leadership-intervention tests for the AI teammate.
 
-PARKED (Dec 7): leadership interventions are future work (Anirban, Dec 3).
-This command only runs with config.LEADERSHIP_ENABLED = True. The Nov 25
-checklist states below are no longer stored on the session (the checklist
-was removed); they are kept for when leadership work resumes.
+Leadership interventions are off by default; this command only runs with
+config.LEADERSHIP_ENABLED = True. The checklist states below are test inputs
+only; sessions don't store a checklist.
 
     python manage.py teammate_scenarios --goal-file crosswind_ctf.md [--runs 3] [--only stuck]
 
@@ -129,7 +128,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **opts):
         if not config.LEADERSHIP_ENABLED:
-            raise CommandError("Leadership interventions are future work (Dec 3); "
+            raise CommandError("Leadership interventions are off; "
                                "set LEADERSHIP_ENABLED = True in teammate/config.py to run these.")
         goal = open(opts["goal_file"]).read()
         User = get_user_model()

@@ -35,8 +35,8 @@
       -webkit-font-smoothing: antialiased;
     }
 
-    /* ---- Two-column workspace layout (Dec 3: the right-hand AI pane is gone;
-       the left pane has Recent searches | Team workspace tabs) ---- */
+    /* ---- Two-column workspace layout (the left pane
+       has Recent searches | Team workspace tabs) ---- */
     .page {
       display: grid;
       grid-template-columns: 420px minmax(0, 1fr);
@@ -115,12 +115,11 @@
       font-size: 0.9375rem; margin-bottom: 0.5rem; line-height: 1.4;
       overflow-wrap: anywhere; word-break: break-word;
       hyphens: auto; -webkit-hyphens: auto;
-      /* Long pasted queries show at most 5 lines in the list (#81 test, Nov 24). */
+      /* Long pasted queries show at most 5 lines in the list. */
       display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5;
       overflow: hidden;
     }
-    /* Follow-up threads (#81 test, Nov 24): each turn under the last. */
-    /* Threads as a chat (Micah, Dec 7): the question is a bubble on the right,
+    /* Threads read like a chat, each turn under the last: the question is a bubble on the right,
        the agent's answer a card on the left. */
     .thread-turn { display: flex; flex-direction: column; gap: 0.6rem; margin-bottom: 1.5rem; scroll-margin-top: calc(var(--topbar-h, 80px) + 1rem); }
     .bubble-q {
@@ -520,8 +519,8 @@
     ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
 
     /* Each column scrolls on its own, so scrolling the results never moves
-       Recent searches off screen (Dr. Luther, Dec 8, #93). Wide screens only;
-       on narrow screens the columns stack and the page scrolls as before. */
+       Recent searches off screen. Wide screens only;
+       on narrow screens the columns stack and the page scrolls. */
     @media (min-width: 901px) {
       .page { height: 100vh; min-height: 0; grid-template-rows: auto auto minmax(0, 1fr); }
       .history-col, .detail-col { min-height: 0; }
@@ -534,7 +533,7 @@
       .detail-col { border-top: 1px solid var(--border); }
     }
 
-    /* ---- AI teammate (#81) ---- */
+    /* ---- AI teammate ---- */
     .ai-banner {
       grid-column: 1 / -1;
       display: flex; gap: 1rem; align-items: center; justify-content: space-between;
@@ -556,7 +555,7 @@
     .ai-banner-actions .ai-add { border-color: var(--success); color: var(--success); }
     .ai-banner-actions .ai-add:disabled { border-color: var(--border); color: var(--text-sec); cursor: default; }
 
-    /* ---- Left pane tabs (Dec 3) ---- */
+    /* ---- Left pane tabs ---- */
     .history-col { display: flex; flex-direction: column; }
     .left-tabs { display: flex; gap: 0.25rem; margin-bottom: 1rem; border-bottom: 1px solid var(--border); }
     .left-tab {
@@ -608,27 +607,8 @@
       </span>
     </div>
     <div class="topbar-right">
-      {% comment %} Per-participant Context ON/OFF: capture is per team, tied to the researcher's AI teammate on/off (#81).
-      <button class="context-toggle {% if context_aware_enabled %}active{% endif %}"
-              id="contextToggle"
-              title="Toggle context-aware browsing capture">
-        <span class="toggle-switch"><span class="toggle-knob"></span></span>
-        <span id="contextToggleLabel">Context {% if context_aware_enabled %}ON{% else %}OFF{% endif %}</span>
-      </button>
-      {% endcomment %}
       <a href="?new=1" class="primary" id="newWorkspaceQuery">+ New search</a>
       <a href="{% url 'teams_list' %}">My teams</a>
-      {% comment %} Notification bell: replaced by AI teammate banners (#81, Micah Nov 24).
-      <span class="bell-wrap">
-        <button class="bell-btn" id="bellBtn" type="button" aria-label="Notifications">
-          🔔
-          <span class="bell-badge" id="bellBadge" style="display:none;">0</span>
-        </button>
-        <div class="bell-dropdown" id="bellDropdown" role="menu">
-          <div class="empty" id="bellEmpty">No new notifications</div>
-        </div>
-      </span>
-      {% endcomment %}
       <form method="post" action="{% url 'logout' %}">
         {% csrf_token %}
         <button type="submit">Log out</button>
@@ -636,7 +616,7 @@
     </div>
   </header>
 
-  <!-- =================== AI TEAMMATE BANNER (#81) =================== -->
+  <!-- =================== AI TEAMMATE BANNER =================== -->
   <div class="ai-banner" id="aiBanner" hidden role="status" aria-live="polite">
     <div class="ai-banner-body">
       <div class="ai-banner-label">AI teammate</div>
@@ -649,7 +629,7 @@
     </div>
   </div>
 
-  <!-- =================== LEFT: RECENT SEARCHES | TEAM WORKSPACE (Dec 3) =================== -->
+  <!-- =================== LEFT: RECENT SEARCHES | TEAM WORKSPACE =================== -->
   <main class="history-col">
     <div class="left-tabs" role="tablist">
       <button type="button" class="left-tab active" id="tabRecent" role="tab" aria-selected="true">Recent searches</button>
@@ -738,119 +718,6 @@
     <div id="detailPane"></div>
   </section>
 
-  {% comment %} Team Context panel: replaced by the AI teammate (#81, Micah Nov 24). Kept for comparison.
-  <!-- =================== RIGHT: TEAM CONTEXT (only when context ON) =================== -->
-  {% if context_aware_enabled %}
-  <aside class="context-col" id="contextCol">
-    <div class="context-header">
-      <h2>
-        {% if browsing_summary and not browsing_summary.no_events %}
-          <span class="dot"></span>
-        {% else %}
-          <span class="dot inactive"></span>
-        {% endif %}
-        Team Context
-      </h2>
-      <button class="refresh-btn" id="refreshCtxBtn">↻ Refresh</button>
-    </div>
-
-    <div class="context-body" id="contextBody">
-      <div class="refresh-note">
-        AI suggestions refresh every 3 minutes when new browsing exists. Use Refresh to check recent browsing and run a new AI query based on recent activity.
-      </div>
-      {% if not browsing_summary or browsing_summary.no_events %}
-        <div class="no-context">
-          No browsing events yet.<br>
-          Install the browser extension, enable Context mode on the home page,
-          and browse some research-related sites.
-        </div>
-      {% else %}
-        <!-- Overview -->
-        {% if browsing_summary.overview %}
-          <div class="overview-card">{{ browsing_summary.overview }}</div>
-        {% endif %}
-
-        <!-- Common search themes -->
-        {% if browsing_summary.common_search_themes %}
-          <div class="ctx-section">
-            <div class="ctx-section-title">🔍 Common search themes</div>
-            <div class="pill-row">
-              {% for theme in browsing_summary.common_search_themes %}
-                <span class="pill common-search">{{ theme }}</span>
-              {% endfor %}
-            </div>
-          </div>
-        {% endif %}
-
-        <!-- AI suggestion -->
-        {% if browsing_summary.suggestions %}
-          <div class="ctx-section">
-            <div class="ctx-section-title">💡 AI Suggestion</div>
-            {% for s in browsing_summary.suggestions %}
-              <div class="suggestion-card">
-                <div class="s-label">
-                  AI suggestion {{ forloop.counter }}
-                  {% if s.recommended %}<span class="s-recommended">Auto-ran</span>{% endif %}
-                </div>
-                {% if s.tool %}<span class="s-tool">{{ s.tool }}</span>{% endif %}
-                <div class="s-query">{{ s.query }}</div>
-                {% if s.relevance_analysis %}
-                  <div class="s-analysis">{{ s.relevance_analysis }}</div>
-                {% elif s.reason %}
-                  <div class="s-analysis">{{ s.reason }}</div>
-                {% endif %}
-                {% if s.recommended and browsing_summary.auto_run_query_id %}
-                  <a class="try-btn" href="?query_id={{ browsing_summary.auto_run_query_id }}" data-query-id="{{ browsing_summary.auto_run_query_id }}">
-                    View AI result →
-                  </a>
-                {% else %}
-                  <a class="try-btn"
-                     href="#new-query"
-                     data-suggested-query="{{ s.query }}">
-                    Try this query →
-                  </a>
-                {% endif %}
-              </div>
-            {% endfor %}
-            {% if browsing_summary.auto_run_error %}
-              <div class="no-context">AI auto-run failed: {{ browsing_summary.auto_run_error }}</div>
-            {% endif %}
-          </div>
-        {% endif %}
-
-        <!-- Per-user breakdown (collapsible) -->
-        {% if browsing_summary.per_user %}
-          <div class="ctx-section">
-            <div class="ctx-section-title">👤 Per-user breakdown</div>
-            {% for uname, udata in browsing_summary.per_user.items %}
-              <div class="user-block">
-                <div class="user-block-name">{{ uname }}</div>
-                {% if udata.focus %}
-                  <div class="user-focus">{{ udata.focus }}</div>
-                {% endif %}
-                <div class="user-block-items">
-                  {% for site in udata.sites|slice:":6" %}
-                    <div class="item-row">
-                      <span class="item-type">site</span>
-                      <span>{{ site }}</span>
-                    </div>
-                  {% endfor %}
-                  {% for search in udata.searches|slice:":4" %}
-                    <div class="item-row">
-                      <span class="item-type">srch</span>
-                      <span style="color:#22c55e; font-style:italic;">"{{ search }}"</span>
-                    </div>
-                  {% endfor %}
-                </div>
-              </div>
-            {% endfor %}
-          </div>
-        {% endif %}
-      {% endif %}
-    </div>
-  </aside>
-  {% endif %}
-  {% endcomment %}
 
 </div><!-- .page -->
 
@@ -867,8 +734,7 @@
     return match ? decodeURIComponent(match[2]) : null;
   }
 
-  // Recent searches show relative time ("3 min ago"), full date on hover
-  // (Dr. Luther, Nov 17 pilot feedback; #69).
+  // Recent searches show relative time ("3 min ago"), full date on hover.
   function relativeTime(date, now = new Date()) {
     const secs = Math.round((now - date) / 1000);
     if (isNaN(secs)) return '';
@@ -1049,7 +915,7 @@
   }
 
   // Follow-ups: the confirm/progress/error boxes move under the thread while a
-  // follow-up runs, so the page doesn't jump back to the top (#81, Nov 24).
+  // follow-up runs, so the page doesn't jump back to the top.
   const workflowHome = confirmationBox.parentNode;
   const workflowAnchor = document.getElementById('detailPane');
   let followupMode = false;
@@ -1130,7 +996,7 @@
         live.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       };
       followBtn.addEventListener('click', submitFollowup);
-      // Skill buttons under a thread too (Micah, Dec 11): they ask as a
+      // Skill buttons under a thread too: they ask as a
       // follow-up, so "Add my findings to the doc" can use this thread.
       detailPane.querySelectorAll('[data-followup-skill]').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -1148,7 +1014,7 @@
   }
 
   // Opening a follow-up from Recent searches scrolls its turn to the top of
-  // the page instead of leaving you at the thread's first question (Micah, Dec 7).
+  // the page instead of leaving you at the thread's first question.
   function scrollToTurn(id) {
     const turn = detailPane.querySelector(`.thread-turn[data-turn-id="${id}"]`);
     if (!turn || turn === detailPane.querySelector('.thread-turn')) return;  // first question: already in view
@@ -1338,7 +1204,7 @@
     }
   }
 
-  // Every opening of an AI run is logged (Dec 3 spec). Banner Open is
+  // Every opening of an AI run is logged. Banner Open is
   // logged by the server when the click is recorded.
   function logRunOpen(id, source) {
     const q = queriesById.get(String(id));
@@ -1369,8 +1235,7 @@
     const text = queryInput.value.trim();
     if (!text) return;
     // The top box always starts a new search; follow-ups go through the
-    // follow-up box under an answer. (Before Nov 24 the top box silently
-    // chained onto whichever query was selected.)
+    // follow-up box under an answer.
     undockWorkflowBoxes();
     currentParentId = null;
     parseAndConfirm(text);
@@ -1411,7 +1276,7 @@
     else renderEmptyDetail();
   });
 
-  // "+ New search" (Micah, Dec 7): stay on the team page and clear the middle
+  // "+ New search": stay on the team page and clear the middle
   // column to just the prompt box and skill buttons. The next question starts
   // fresh, not as a follow-up. A search still running keeps going in the
   // background and shows up in Recent searches.
@@ -1452,156 +1317,7 @@
     renderEmptyDetail();
   }
 
-  {% comment %} Per-participant capture toggle script (#81).
-  // ---- Context-aware toggle ----
-  const contextToggle = document.getElementById('contextToggle');
-  const contextToggleLabel = document.getElementById('contextToggleLabel');
-  const page = document.getElementById('page');
 
-  contextToggle.addEventListener('click', async () => {
-    try {
-      const resp = await fetch('/api/extension/toggle/', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'X-CSRFToken': getCookie('csrftoken') || '' },
-      });
-      if (!resp.ok) return;
-      const data = await resp.json();
-      if (data.context_aware_enabled) {
-        contextToggle.classList.add('active');
-        contextToggleLabel.textContent = 'Context ON';
-      } else {
-        contextToggle.classList.remove('active');
-        contextToggleLabel.textContent = 'Context OFF';
-      }
-    } catch { /* silent */ }
-  });
-
-  {% endcomment %}
-
-  {% comment %} Team Context refresh + notification bell scripts: replaced by the AI teammate (#81).
-  // ---- Context refresh button (only present when context is ON) ----
-  const refreshBtn = document.getElementById('refreshCtxBtn');
-  if (refreshBtn) {
-    refreshBtn.addEventListener('click', async () => {
-      refreshBtn.disabled = true;
-      refreshBtn.textContent = '↻ Refreshing…';
-      try {
-        const resp = await fetch('{% url "workspace_refresh_context" %}', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'X-CSRFToken': getCookie('csrftoken') || '' },
-        });
-        if (resp.ok) {
-          window.location.reload();
-        } else {
-          refreshBtn.textContent = 'Error — retry';
-          refreshBtn.disabled = false;
-        }
-      } catch {
-        refreshBtn.textContent = '↻ Refresh';
-        refreshBtn.disabled = false;
-      }
-    });
-  }
-
-  // ---- Notifications bell ----
-  const bellBtn = document.getElementById('bellBtn');
-  const bellBadge = document.getElementById('bellBadge');
-  const bellDropdown = document.getElementById('bellDropdown');
-  const bellEmpty = document.getElementById('bellEmpty');
-  let unreadCount = 0;
-
-  function setBadge(n) {
-    unreadCount = Math.max(0, n);
-    if (unreadCount > 0) {
-      bellBadge.textContent = unreadCount > 99 ? '99+' : String(unreadCount);
-      bellBadge.style.display = 'flex';
-    } else {
-      bellBadge.style.display = 'none';
-    }
-  }
-
-  async function fetchNotifications() {
-    try {
-      const resp = await fetch('/notifications/', { credentials: 'same-origin' });
-      if (!resp.ok) return;
-      renderNotifications(await resp.json());
-    } catch { /* silent */ }
-  }
-
-  function renderNotifications(data) {
-    setBadge(data.unread_count || 0);
-    bellDropdown.querySelectorAll('.bell-item').forEach(el => el.remove());
-    if (unreadCount === 0) { bellEmpty.style.display = 'block'; return; }
-    bellEmpty.style.display = 'none';
-
-    data.notifications.forEach(n => {
-      const item = document.createElement('a');
-      item.className = 'bell-item';
-      // AI result notifications link to the stored workspace output.
-      if (n.type === 'suggestion') {
-        item.href = n.query_id ? '/workspace/?query_id=' + n.query_id : '/workspace/';
-      } else {
-        item.href = '/workspace/?query_id=' + n.query_id;
-      }
-      item.dataset.notifId = n.id;
-
-      const typeTag = n.type === 'suggestion'
-        ? '<span class="suggestion-tag">AI</span> '
-        : '';
-      item.innerHTML =
-        '<div class="qtext">' + escapeHtml(n.query_text) + '</div>' +
-        '<div class="meta">' + typeTag +
-        '<span class="author">' + escapeHtml(n.author) + '</span> · ' +
-        new Date(n.created_at).toLocaleString() + '</div>';
-
-      item.addEventListener('click', () => {
-        if (item.dataset.readQueued !== '1') {
-          setBadge(unreadCount - 1);
-          fetch('/notifications/' + n.id + '/read/', {
-            method: 'POST', credentials: 'same-origin', keepalive: true,
-            headers: { 'X-CSRFToken': getCookie('csrftoken') || '' },
-          }).catch(() => {});
-        }
-      });
-      bellDropdown.appendChild(item);
-    });
-  }
-
-  function markVisibleNotificationsRead() {
-    const items = Array.from(bellDropdown.querySelectorAll('.bell-item'));
-    if (!items.length || unreadCount === 0) return;
-    setBadge(0);
-    items.forEach(item => {
-      const id = item.dataset.notifId;
-      if (!id || item.dataset.readQueued === '1') return;
-      item.dataset.readQueued = '1';
-      fetch('/notifications/' + id + '/read/', {
-        method: 'POST', credentials: 'same-origin', keepalive: true,
-        headers: { 'X-CSRFToken': getCookie('csrftoken') || '' },
-      }).catch(() => {});
-    });
-  }
-
-  bellBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    bellDropdown.classList.toggle('show');
-    if (bellDropdown.classList.contains('show')) {
-      markVisibleNotificationsRead();
-    }
-  });
-  document.addEventListener('click', (e) => {
-    if (!bellDropdown.contains(e.target) && e.target !== bellBtn) {
-      bellDropdown.classList.remove('show');
-    }
-  });
-
-  fetchNotifications();
-  // Every 60s, only while the tab is visible (each poll is an ngrok request).
-  setInterval(() => { if (!document.hidden) fetchNotifications(); }, 60000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) fetchNotifications(); });
-  {% endcomment %}
 
   // ---- Skill buttons (Context ON): fill in a prompt; the person presses Send ----
   document.querySelectorAll('[data-skill]').forEach(btn => {
@@ -1629,7 +1345,7 @@
   tabRecent.addEventListener('click', () => showTab('recent'));
   tabDoc.addEventListener('click', () => showTab('doc'));
 
-  // ---- Team workspace doc (Dec 3): shared, live, autosaved ----
+  // ---- Team workspace doc: shared, live, autosaved ----
   // The server merges both teammates' edits. Here we keep the last text we
   // got from the server (docBase) and its version; local typing is sent
   // after a short pause, one save at a time.
@@ -1738,7 +1454,7 @@
   });
 
   // An opened run's button is greyed out while its finding is in the doc, and
-  // says who added it; it works again if the team deletes the text (#110).
+  // says who added it; it works again if the team deletes the text.
   const addedLabel = who => `${who} added this to the team doc`;
   function refreshRunButtons() {
     detailPane.querySelectorAll('.add-run-doc').forEach(btn => {
@@ -1786,7 +1502,7 @@
 
   function renderAiBanner(b) {
     if (!b) { aiBanner.hidden = true; aiBanner_ = null; return; }
-    // Once a teammate has added it, only Open and Dismiss still work (Micah, Dec 31).
+    // Once a teammate has added it, only Open and Dismiss still work.
     aiAddDoc.disabled = Boolean(b.added_by);
     aiAddDoc.textContent = b.added_by ? addedLabel(b.added_by) : 'Add to doc';
     if (aiBanner_ && b.id === aiBanner_.id) return;
@@ -1825,7 +1541,7 @@
   async function reactToBanner(action) {
     if (!aiBanner_) return;
     const b = aiBanner_;
-    aiBanner.hidden = true;   // any click closes it for this person (Micah, Dec 7)
+    aiBanner.hidden = true;   // any click closes it for this person
     if (action === 'open' && b.query_id) {
       if (!queriesById.has(String(b.query_id))) await pollState();
       selectQuery(b.query_id);

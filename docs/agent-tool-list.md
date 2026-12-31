@@ -1,13 +1,13 @@
 # Which tools the platform's AI agent may call
 
-As of Nov 10, 2026. The code list is `AGENT_ALLOWED_TOOLS` in `researcher/services/mcp_client.py` and must match the **Allowed** column. The servers expose 99 tools today (local 2, WhoisXML 35, Shodan 11, BuiltWith 51). The agent can call 27 of them.
+The code list is `AGENT_ALLOWED_TOOLS` in `researcher/services/mcp_client.py` and must match the **Allowed** column. The servers expose 99 tools (local 2, WhoisXML 35, Shodan 11, BuiltWith 51). The agent can call 27 of them.
 
 **Passive** = reads a database someone else already built. The target is not contacted in any way.
 **Live** = something contacts the target or another live site now. For WhoisXML tools that contact comes from WhoisXML's servers, never the analyst's computer, and it's one ordinary visit or check, not a scan. Live recon is allowed by default. Evidence backing this up is that OSINT Clinic (CHI '25) Table 1 lists port scanning as a normal Website Vulnerabilities technique.
 
 CVA categories are the seven from OSINT Clinic Table 1. "(2nd)" = a second category the tool also covers. It counts toward the 2+ per category goal, but it isn't the tool's main job.
 
-Credits are as of Nov 10, 2026 (WhoisXML `account_balance`, BuiltWith `whoami-api`/`usage-api`, Shodan `api_info` on Nov 9).
+Check your remaining credits with `account_balance` (WhoisXML), `whoami-api`/`usage-api` (BuiltWith) and `api_info` (Shodan).
 
 ## Allowed (27)
 
@@ -15,19 +15,19 @@ Credits are as of Nov 10, 2026 (WhoisXML `account_balance`, BuiltWith `whoami-ap
 |---|---|---|---|---|---|
 | `username_search` | local | Live (checks profile pages on social sites, not the target) | free | Employee Public Information | Finds an employee's accounts across sites |
 | `email_breach_check` | local (XposedOrNot) | Passive | free | Breach Data | Which breaches an email appears in |
-| `whois` | WhoisXML | Passive | 1 WHOIS credit (378 left) | Network Discovery; Physical Assets (2nd) | Registration record; lists the company address unless a privacy service hides it |
-| `dns_lookup` | WhoisXML | Passive | 1 DNS credit (374) | Network Discovery; Third-Party Services (2nd) | DNS records; mail and TXT records name vendors (e.g. Mailgun) |
-| `ipgeolocation` | WhoisXML | Passive | 1 credit (958) | Physical Assets | Where an IP is located (often a data center, not an office) |
-| `ip_netblocks` | WhoisXML | Passive | 1 credit (975) | Network Discovery | Who owns an IP range |
-| `vpn_proxy_detection` | WhoisXML | Passive | 1 credit (7) | Network Discovery | Is an IP a VPN or proxy; few credits left |
-| `threat_intelligence` | WhoisXML | Passive | 1 credit (67) | Website Vulnerabilities | Known-bad listings for a domain or IP |
-| `disposable_email_check` | WhoisXML | Passive | 1 Email Verification credit (93) | Employee Public Information | Is an email a throwaway address |
-| `ssl_certificates` | WhoisXML | Live only if `use_fresh_data` (default: stored copy) | 1 credit (90) | Network Discovery | Certificate details; other names on the cert lead to related sites |
-| `email_verification` | WhoisXML | Live (SMTP check with the address's mail server; nothing is sent) | 1 Email Verification credit (93) | Employee Public Information | Does a guessed employee address exist |
-| `categorization` | WhoisXML | Live (WhoisXML loads the homepage once) | 1 credit (95) | Brand Monitoring | What the site says it is; flags parked or dead sites |
-| `domain_reputation` | WhoisXML | Live, mostly database checks; **code forces fast mode** | 1 credit (46) | Website Vulnerabilities | 0–100 trust score with warnings |
+| `whois` | WhoisXML | Passive | 1 WHOIS credit | Network Discovery; Physical Assets (2nd) | Registration record; lists the company address unless a privacy service hides it |
+| `dns_lookup` | WhoisXML | Passive | 1 DNS credit | Network Discovery; Third-Party Services (2nd) | DNS records; mail and TXT records name vendors (e.g. Mailgun) |
+| `ipgeolocation` | WhoisXML | Passive | 1 credit | Physical Assets | Where an IP is located (often a data center, not an office) |
+| `ip_netblocks` | WhoisXML | Passive | 1 credit | Network Discovery | Who owns an IP range |
+| `vpn_proxy_detection` | WhoisXML | Passive | 1 credit | Network Discovery | Is an IP a VPN or proxy |
+| `threat_intelligence` | WhoisXML | Passive | 1 credit | Website Vulnerabilities | Known-bad listings for a domain or IP |
+| `disposable_email_check` | WhoisXML | Passive | 1 Email Verification credit | Employee Public Information | Is an email a throwaway address |
+| `ssl_certificates` | WhoisXML | Live only if `use_fresh_data` (default: stored copy) | 1 credit | Network Discovery | Certificate details; other names on the cert lead to related sites |
+| `email_verification` | WhoisXML | Live (SMTP check with the address's mail server; nothing is sent) | 1 Email Verification credit | Employee Public Information | Does a guessed employee address exist |
+| `categorization` | WhoisXML | Live (WhoisXML loads the homepage once) | 1 credit | Brand Monitoring | What the site says it is; flags parked or dead sites |
+| `domain_reputation` | WhoisXML | Live, mostly database checks; **code forces fast mode** | 1 credit | Website Vulnerabilities | 0–100 trust score with warnings |
 | `account_balance` | WhoisXML | Account info | free | none | Credit check |
-| `ip_lookup` | Shodan | Passive (Shodan's past scans) | ≤1 query credit (edu plan, 200,000) | Website Vulnerabilities | Open ports, software, known vulns for an IP |
+| `ip_lookup` | Shodan | Passive (Shodan's past scans) | ≤1 query credit | Website Vulnerabilities | Open ports, software, known vulns for an IP |
 | `shodan_search` | Shodan | Passive | ≤1 query credit | Network Discovery | Search Shodan's index (servers, webcams) |
 | `shodan_count` | Shodan | Passive | ≤1 query credit | Network Discovery | Count matches without listing them |
 | `reverse_dns_lookup` | Shodan | Passive | free | Network Discovery | IP to hostname |
@@ -43,7 +43,7 @@ Credits are as of Nov 10, 2026 (WhoisXML `account_balance`, BuiltWith `whoami-ap
 
 ## Overlapping tools: the agent uses both
 
-Some allowed tools answer the same question. In OSINT you check one source against another (Anirban, Nov 15), so when both tools of a pair are loaded and the user didn't name a tool, the agent calls both in the same turn and adds one line to its answer: both sources agree, or "Sources differ:" with what each said, naming sources by provider (WhoisXML, Shodan), not by tool name. If the user names a tool, only that one is used; if the user asks for passive-only work, the live one is skipped. Pairs chosen by Micah, Dec 10 (#68). The code list is `_OVERLAPS` in `researcher/services/mcp_client.py`.
+Some allowed tools answer the same question. In OSINT you check one source against another, so when both tools of a pair are loaded and the user didn't name a tool, the agent calls both in the same turn and adds one line to its answer: both sources agree, or "Sources differ:" with what each said, naming sources by provider (WhoisXML, Shodan), not by tool name. If the user names a tool, only that one is used; if the user asks for passive-only work, the live one is skipped. The code list is `_OVERLAPS` in `researcher/services/mcp_client.py`.
 
 | Question | Tools | Extra cost per question |
 |---|---|---|
@@ -51,7 +51,7 @@ Some allowed tools answer the same question. In OSINT you check one source again
 | Where an IP is located | `ipgeolocation`, `ip_lookup` | ≤1 Shodan query credit |
 | Who owns an IP or its network | `ip_netblocks`, `ip_lookup` | ≤1 Shodan query credit |
 | Which hostnames are on an IP | `reverse_dns_lookup`, `ip_lookup` | ≤1 Shodan query credit |
-| Is a domain or IP known-bad | `threat_intelligence`, `domain_reputation` | 1 more WhoisXML credit (both are low) |
+| Is a domain or IP known-bad | `threat_intelligence`, `domain_reputation` | 1 more WhoisXML credit |
 
 Left out: a certificate's other names (`ssl_certificates`) vs. `shodan_domain_info` (not a real subdomain list), and `email_verification` vs. `disposable_email_check` (would contact the mail server just to double-check).
 
@@ -59,10 +59,10 @@ Left out: a certificate's other names (`ssl_certificates`) vs. `shodan_domain_in
 
 | Tool(s) | Server | Cost | Why not | Allow when |
 |---|---|---|---|---|
-| Domain Research Suite (15): `subdomain_lookup`, `reverse_whois`, `reverse_whois_advanced`, `whois_history`, `dns_history`, `reverse_dns`, `reverse_ip`, `reverse_mx`, `reverse_ns`, `domain_info`, `domain_and_subdomain_discovery`, `brand_alert`, `registrant_alert`, `typosquatting` | WhoisXML | Domain Research Suite credits (main key 0, backup 21) | No credits. Allowing them now would spend the backup key's 21 credits, because the app retries failed WhoisXML calls with the backup key | We have more credits. Core lookups for Network Discovery and Brand Monitoring |
-| `domain-api` | BuiltWith | 1 credit (0 left; trial expired Mar 25, 2026) | No credits | BuiltWith credits are bought. It names the actual tech stack, which `free-api` can't |
-| `website_screenshot` | WhoisXML | 1 credit (5 left) | Live, unnecessary, and doesn't fit into any of the categories cleanly | Revisit if needed |
-| `relationships-api`, `company-to-url`, `redirects-api`, `keywords-api`, `trust-api`, `tags-api`, `recommendations-api`, `product-api`, `vat-api`, `vector-api`, `change-api`, `domain-lookup`, `domain-api-json`, other BuiltWith lookups | BuiltWith | 1 credit or subscription (0 left) | No credits; not reviewed one by one | Credits are bought and each is reviewed |
+| Domain Research Suite (15): `subdomain_lookup`, `reverse_whois`, `reverse_whois_advanced`, `whois_history`, `dns_history`, `reverse_dns`, `reverse_ip`, `reverse_mx`, `reverse_ns`, `domain_info`, `domain_and_subdomain_discovery`, `brand_alert`, `registrant_alert`, `typosquatting` | WhoisXML | Domain Research Suite credits | They need a separate credit type. The app also retries failed WhoisXML calls with any backup keys, which would spend those keys' credits too | You have Domain Research Suite credits. Core lookups for Network Discovery and Brand Monitoring |
+| `domain-api` | BuiltWith | 1 credit | Needs paid BuiltWith credits | BuiltWith credits are bought. It names the actual tech stack, which `free-api` can't |
+| `website_screenshot` | WhoisXML | 1 credit | Live, unnecessary, and doesn't fit into any of the categories cleanly | Revisit if needed |
+| `relationships-api`, `company-to-url`, `redirects-api`, `keywords-api`, `trust-api`, `tags-api`, `recommendations-api`, `product-api`, `vat-api`, `vector-api`, `change-api`, `domain-lookup`, `domain-api-json`, other BuiltWith lookups | BuiltWith | 1 credit or subscription | Need paid credits; not reviewed one by one | Credits are bought and each is reviewed |
 
 ## Never allowed
 
@@ -80,7 +80,7 @@ Left out: a certificate's other names (`ssl_certificates`) vs. `shodan_domain_in
 | Physical Assets | ipgeolocation; whois (2nd) | yes, weak |
 | Third-Party Services | free-api, trends-api; dns_lookup (2nd) | yes, weak (no product names until `domain-api`) |
 | Employee Public Information | username_search, email_verification, disposable_email_check | yes |
-| Brand Monitoring | categorization (+ GDELT news-tone tool, to build) | no, until GDELT |
-| Breach Data | email_breach_check (+ Hudson Rock, from Jeremy) | no, until Hudson Rock |
+| Brand Monitoring | categorization | no |
+| Breach Data | email_breach_check | no |
 
 The agent's instructions name the live tools and tell it to skip them when a user asks for passive-only work. Users don't see this.

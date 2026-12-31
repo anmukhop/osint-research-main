@@ -1,7 +1,7 @@
-"""Views for the AI teammate and study sessions (#81; Dec 3 rework).
+"""Views for the AI teammate and study sessions.
 
 Two groups:
-- Researcher page (localhost only, always, like /admin/ after the lockdown):
+- Researcher page (localhost only, always, like /admin/):
   paste the Team Goal, start a Context ON or Context OFF session, stop it,
   read a session's full log and export it.
 - Participant endpoints used by the workspace page: state poll (banner, new
@@ -163,7 +163,7 @@ def _member_team(request):
 
 def _banner_for(session, user) -> dict | None:
     """The banner on screen for this user: the newest one, unless they clicked it
-    (any click closes it for that person: Micah, Dec 7)."""
+    (any click closes it for that person)."""
     b = session.banners.filter(replaced_at__isnull=True).order_by("-created_at").first()
     if b is None or b.reactions.filter(user=user).exists():
         return None
@@ -178,8 +178,8 @@ def _name_for(who, viewer) -> str:
 
 def _banner_added_by(banner, viewer) -> str | None:
     """Who already added this banner's finding to the doc, or None. Once added it is
-    not offered on the banner again, even if the team deletes the text (Micah,
-    Dec 31). Teammates' Open and Dismiss clicks are never shown."""
+    not offered on the banner again, even if the team deletes the text.
+    Teammates' Open and Dismiss clicks are never shown."""
     click = (banner.reactions.filter(action=TeammateBannerReaction.ACTION_ADD_TO_DOC)
              .select_related("user").order_by("id").first())
     if click is not None:
@@ -269,7 +269,7 @@ def _add_run(team, query, user) -> dict:
 
 
 def _log_open(user, query, source: str, banner=None) -> AiRunOpen | None:
-    """Log every opening of an AI run (Dec 3 spec): who, when, which banner."""
+    """Log every opening of an AI run: who, when, which banner."""
     if query.teammate_session_id is None:
         return None
     if banner is None:

@@ -1,21 +1,19 @@
-"""The AI teammate's event loop (taaf-agent-design.md, "Loop"; Dec 3 rework).
+"""The AI teammate's event loop.
 
 `tick()` is called about once a second by `manage.py run_teammate`. For each
 active Context ON session it:
   1. right after the agent's own lookup finishes, runs a follow-up turn that
-     may banner the result (no gate: the gate only starts runs; Micah, Dec 7);
+     may banner the result (no gate: the gate only starts runs);
   2. otherwise, every BATCH_SECONDS (30 s), logs the new activity and checks
      the event gate (events.gate); only if it passes does the agent get a
      turn, in which it may ask for a lookup.
-Context OFF sessions get no loop at all. There are no idle heartbeat turns
-and no side chat any more.
+Context OFF sessions get no loop at all.
 
 If the model is down the agent goes silent, the platform keeps working, and
 the gap is logged once when it starts and once when it ends.
 
 Lookups the agent asks for run in a background thread, one at a time per
-session, so the loop keeps answering chat meanwhile (in the Nov 24 test a
-chat reply waited ~35 s behind a lookup). When one finishes, a follow-up
+session, so a slow lookup never holds up the loop. When one finishes, a follow-up
 turn is owed so the agent can decide whether the result helps.
 """
 

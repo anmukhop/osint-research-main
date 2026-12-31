@@ -47,7 +47,7 @@ urlpatterns = [
     path('notifications/', views.notifications_list, name='notifications_list'),
     path('notifications/<int:notif_id>/read/', views.notification_mark_read, name='notification_mark_read'),
 
-    # AI teammate (#81). Researcher pages are localhost only.
+    # AI teammate. Researcher pages are localhost only.
     path('researcher/', teammate_views.researcher_console, name='researcher_console'),
     path('researcher/teams/<int:team_id>/goal/', teammate_views.researcher_team_goal, name='researcher_team_goal'),
     path('researcher/teams/<int:team_id>/start/', teammate_views.researcher_start, name='researcher_start'),

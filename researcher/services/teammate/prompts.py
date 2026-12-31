@@ -1,5 +1,4 @@
-"""Frozen prompts for the AI teammate (research/taaf-agent-design.md; reworked
-to Anirban's Dec 3 changes on Dec 7, #81).
+"""Frozen prompts for the AI teammate.
 
 The system prompt plus the Team Goal form the fixed top of the context log:
 never summarized. Edit here, commit, then start a new session; each session
@@ -38,7 +37,7 @@ Reply with ONE JSON object and nothing else:
   "banner": null or {"text": "one plain sentence, at most 25 words, about what you did and found"}
 }"""
 
-# Leadership interventions are future work (Anirban, Dec 3). This block is
+# Leadership interventions are off by default. This block is
 # added to the turn prompt only when config.LEADERSHIP_ENABLED is True; the
 # definitions live in config.py.
 _LEADERSHIP_LINES = "\n".join(
