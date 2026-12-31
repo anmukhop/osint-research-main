@@ -89,9 +89,9 @@ LEADERSHIP_ENABLED = False
 DOC_POLL_SECONDS = 3
 
 # How often the workspace page asks for new banners and searches, in seconds, and
-# only while the tab is visible (ngrok free plan = 20k requests/month).
-# Micah, Nov 24: 10 s for now. SWITCH TO 3 s OR LESS FOR THE SPRING STUDY.
-POLL_SECONDS = 10
+# only while the tab is visible. 3 s for the spring study (Micah, Dec 31; was 10).
+# On ngrok's free plan (20k requests/month), 3 s is about 1,200 requests per person per hour.
+POLL_SECONDS = 3
 
 LEADERSHIP_KINDS = {
     "monitoring_progress": "monitoring progress/coverage",

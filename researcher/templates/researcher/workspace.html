@@ -554,6 +554,7 @@
     .ai-banner-actions .ai-accept { border-color: var(--success); color: var(--success); }
     .ai-banner-actions .ai-open { border-color: var(--accent); color: var(--accent-bright); }
     .ai-banner-actions .ai-add { border-color: var(--success); color: var(--success); }
+    .ai-banner-actions .ai-add:disabled { border-color: var(--border); color: var(--text-sec); cursor: default; }
 
     /* ---- Left pane tabs (Dec 3) ---- */
     .history-col { display: flex; flex-direction: column; }
@@ -591,6 +592,7 @@
     }
     .skill-btn:hover { border-color: var(--accent); }
     .skill-btn:disabled { opacity: 0.6; cursor: wait; }
+    .skill-btn.in-doc:disabled { opacity: 1; color: var(--text-sec); border-color: var(--border); cursor: default; }
   </style>
 </head>
 <body>
@@ -919,6 +921,7 @@
   let confirmedAction = null;
   let confirmedParams = null;
   let currentParentId = null;
+  let runsInDoc = {};   // AI runs whose finding is in the team doc: {run id: who added it}
   const SKILL_PROMPTS = JSON.parse(document.getElementById('skillPromptsData').textContent);
   let eventSource = null;
   let isBusy = false;
@@ -1109,6 +1112,7 @@
     detailPane.querySelectorAll('.add-run-doc').forEach(btn => {
       btn.addEventListener('click', () => addRunToDoc(btn.dataset.runId, btn));
     });
+    refreshRunButtons();
 
     const followInput = document.getElementById('workspaceFollowupInput');
     const followBtn = document.getElementById('workspaceFollowupBtn');
@@ -1733,8 +1737,22 @@
     }
   });
 
+  // An opened run's button is greyed out while its finding is in the doc, and
+  // says who added it; it works again if the team deletes the text (#110).
+  const addedLabel = who => `${who} added this to the team doc`;
+  function refreshRunButtons() {
+    detailPane.querySelectorAll('.add-run-doc').forEach(btn => {
+      if (btn.dataset.adding) return;
+      const who = runsInDoc[btn.dataset.runId];
+      if (Boolean(who) === btn.classList.contains('in-doc')) return;
+      btn.disabled = Boolean(who);
+      btn.classList.toggle('in-doc', Boolean(who));
+      btn.textContent = who ? addedLabel(who) : 'Add this to our team doc';
+    });
+  }
+
   async function addRunToDoc(runId, btn) {
-    if (btn) { btn.disabled = true; btn.textContent = 'Adding to your team doc…'; }
+    if (btn) { btn.dataset.adding = '1'; btn.disabled = true; btn.textContent = 'Adding to your team doc…'; }
     try {
       const resp = await fetch('/teammate/doc/add-run/', {
         method: 'POST', credentials: 'same-origin',
@@ -1742,10 +1760,14 @@
         body: JSON.stringify({ query_id: Number(runId) }),
       });
       if (!resp.ok) throw new Error('failed');
-      if (btn) btn.textContent = 'Added to your team doc';
+      const d = await resp.json();
+      runsInDoc[runId] = d.added_by;
+      if (btn) delete btn.dataset.adding;
+      refreshRunButtons();
       showTab('doc');
+      if (d.already_added) docStatus.textContent = addedLabel(d.added_by);
     } catch {
-      if (btn) { btn.disabled = false; btn.textContent = 'Could not add it, try again'; }
+      if (btn) { delete btn.dataset.adding; btn.disabled = false; btn.textContent = 'Could not add it, try again'; }
     }
   }
 
@@ -1756,6 +1778,7 @@
   const DOC_POLL_MS = {{ doc_poll_ms }};
   const aiBanner = document.getElementById('aiBanner');
   const aiBannerText = document.getElementById('aiBannerText');
+  const aiAddDoc = document.getElementById('aiAddDoc');
   let aiBanner_ = null;
   let maxQueryId = Math.max(0, ...initialQueries.map(q => Number(q.id) || 0));
   let lastPoll = 0;
@@ -1763,6 +1786,9 @@
 
   function renderAiBanner(b) {
     if (!b) { aiBanner.hidden = true; aiBanner_ = null; return; }
+    // Once a teammate has added it, only Open and Dismiss still work (Micah, Dec 31).
+    aiAddDoc.disabled = Boolean(b.added_by);
+    aiAddDoc.textContent = b.added_by ? addedLabel(b.added_by) : 'Add to doc';
     if (aiBanner_ && b.id === aiBanner_.id) return;
     aiBanner_ = b;
     aiBannerText.textContent = b.text;
@@ -1788,6 +1814,8 @@
         }
       });
       renderAiBanner(d.banner);
+      runsInDoc = d.runs_in_doc || {};
+      refreshRunButtons();
       if (d.doc_version !== docVersion && !docPanel.hidden) loadDoc();
       else if (d.doc_version !== docVersion && docVersion >= 0) loadDoc();
     } catch { /* silent: the platform keeps working */ }
@@ -1809,11 +1837,15 @@
         headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') || '' },
         body: JSON.stringify({ action }),
       });
-      if (action === 'add_doc' && resp.ok) showTab('doc');
+      if (action === 'add_doc' && resp.ok) {
+        const r = await resp.json();
+        showTab('doc');
+        if (r.already_added) docStatus.textContent = addedLabel(r.added_by);
+      }
     } catch { /* silent */ }
   }
   document.getElementById('aiOpen').addEventListener('click', () => reactToBanner('open'));
-  document.getElementById('aiAddDoc').addEventListener('click', () => reactToBanner('add_doc'));
+  aiAddDoc.addEventListener('click', () => reactToBanner('add_doc'));
   document.getElementById('aiDismiss').addEventListener('click', () => reactToBanner('dismiss'));
 
   try { if (sessionStorage.getItem('leftTab') === 'doc') showTab('doc'); } catch { /* fine */ }

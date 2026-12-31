@@ -16,6 +16,8 @@ The platform runs a study session per team in one of two conditions. In **Contex
   - **Add to doc** has the AI write the finding into the doc. If the doc has a structure (headings, parts, lists), the agent places it where it fits. Otherwise it adds a short note with the finding, evidence and result.
   - **Dismiss.**
   Any click closes the banner for that person only. A newer banner replaces it.
+
+  A finding is added **only once** (Micah, Dec 31). After one teammate adds it, the other teammate's Add to doc button is greyed out and reads "alice added this to the team doc"; Open and Dismiss still work. The button inside the opened run does the same. If the team deletes the text, the opened run's button works again, but the banner doesn't offer it again. Teammates never see each other's Open or Dismiss. A second click that still gets through adds nothing and is logged.
 - **No session running** (normal lab use): the page works like Context ON (whole team's searches, doc, skill buttons) but has no banners and no browsing capture.
 
 ## Running a session (researcher)
@@ -59,7 +61,7 @@ All in `researcher/services/teammate/config.py`. Change a value, commit, then st
 - `BATCH_SECONDS = 30`, `GATE_WINDOW_SECONDS = 120`, `GATE_MIN_EVENTS = 5`, `GATE_EACH_MEMBER = True`, `GATE_MIN_TEAM_QUERIES = 2`
 - `MIN_SECONDS_BETWEEN_BANNERS = 120`, `MAX_LOOKUPS_PER_SESSION = 10`, `AI_RUNS_PASSIVE_ONLY = True`
 - `LEADERSHIP_ENABLED = False`
-- `POLL_SECONDS = 10` (banners and new searches; **switch to 3 s or less for the spring study**), `DOC_POLL_SECONDS = 3` (while the doc tab is open)
+- `POLL_SECONDS = 3` (banners and new searches), `DOC_POLL_SECONDS = 3` (while the doc tab is open)
 - `CONTEXT_WINDOW_TOKENS`: placeholder (32000, or env `TEAMMATE_CONTEXT_TOKENS`) until the VT ARC model's real window is checked.
 
 Design: `research/taaf-agent-design.md` in the PhD repo (#80); build ticket #81 (Dec 7 rework spec in its comments).
