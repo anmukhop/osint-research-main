@@ -522,6 +522,9 @@ class TeamDocVersion(models.Model):
     source_query = models.ForeignKey(Query, on_delete=models.SET_NULL, null=True, blank=True,
                                      related_name='doc_versions')
     inserted_text = models.TextField(blank=True)  # for AI inserts and AI pastes: the passage
+    # For AI inserts: who clicked Add to doc (null on rows from before Dec 31, 2026).
+    requested_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True,
+                                     related_name='requested_doc_versions')
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

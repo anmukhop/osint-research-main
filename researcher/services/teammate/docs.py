@@ -102,7 +102,7 @@ def merge3(base: str, mine: str, theirs: str) -> str:
 
 def save(doc: TeamDoc, *, base_version: int, text: str, user=None,
          kind: str = TeamDocVersion.KIND_EDIT, source_query: Query | None = None,
-         inserted_text: str = "") -> TeamDoc:
+         inserted_text: str = "", requested_by=None) -> TeamDoc:
     """Save a participant's (or the AI's) text, merged with anything newer."""
     text = (text or "")[:MAX_DOC_CHARS]
     with transaction.atomic():
@@ -119,7 +119,8 @@ def save(doc: TeamDoc, *, base_version: int, text: str, user=None,
         doc.version += 1
         doc.save(update_fields=["text", "version", "updated_at"])
         TeamDocVersion.objects.create(doc=doc, version=doc.version, text=doc.text, user=user, kind=kind,
-                                      source_query=source_query, inserted_text=inserted_text[:20000])
+                                      source_query=source_query, inserted_text=inserted_text[:20000],
+                                      requested_by=requested_by)
     return doc
 
 
@@ -160,13 +161,55 @@ def insert_after_line(text: str, after_line: int, passage: str) -> str:
     return "\n".join(lines[:after_line] + passage.split("\n") + lines[after_line:])
 
 
-def add_run_to_doc(team, run: Query, user, llm=None) -> tuple[TeamDoc, str]:
+SAME_LINE_RATIO = 0.75
+
+
+def _still_there(passage: str, text: str) -> bool:
+    """Is an added finding still in the doc, allowing for small edits?
+
+    Compares line by line. The export's _find is too loose for this: in a short
+    doc it can match a deleted finding to letters scattered over other lines.
+    """
+    if not passage.strip():
+        return False
+    if passage in text:
+        return True
+    line = max((l.strip() for l in passage.split("\n")), key=len)
+    return any(line in other or difflib.SequenceMatcher(None, line, other.strip(), autojunk=False).ratio()
+               >= SAME_LINE_RATIO for other in text.split("\n"))
+
+
+def _ai_inserts(doc: TeamDoc):
+    """The AI's Add-to-doc inserts, newest first (without each version's full text)."""
+    return (doc.versions.filter(kind=TeamDocVersion.KIND_AI_INSERT, source_query__isnull=False)
+            .select_related("requested_by").defer("text").order_by("-version"))
+
+
+def runs_in_doc(doc: TeamDoc) -> dict[int, TeamDocVersion]:
+    """Runs whose finding is in the doc right now, each with the insert that put it
+    there. A finding the team deleted is not listed, so it can be added again
+    (Micah, Dec 31)."""
+    out = {}
+    for v in _ai_inserts(doc):
+        if v.source_query_id not in out and _still_there(v.inserted_text, doc.text):
+            out[v.source_query_id] = v
+    return out
+
+
+def add_run_to_doc(team, run: Query, user, llm=None) -> tuple[TeamDoc, str, TeamDocVersion | None]:
     """The AI writes a run's finding into the team's doc (Dec 3 spec).
 
     If the doc has a structure, the model places it where it fits; otherwise
-    it adds a short note (finding, evidence, result). Returns (doc, passage).
+    it adds a short note (finding, evidence, result).
+
+    A run whose finding is already in the doc is not added twice (#110).
+    Returns (doc, passage, existing): existing is the earlier insert if there
+    was one, and None if this call added the finding.
     """
     doc = doc_for_team(team)
+    existing = runs_in_doc(doc).get(run.id)
+    if existing is not None:
+        return _already_added(doc, run, user, existing)
     passage, after = "", -1
     if llm is None:
         from researcher.services.llm_provider import get_provider
@@ -190,17 +233,39 @@ def add_run_to_doc(team, run: Query, user, llm=None) -> tuple[TeamDoc, str]:
         logger.warning("add to doc: model failed (%s); adding a plain note", exc)
     if not passage:
         passage, after = fallback_note(run), -1
-    # Re-read the latest text right before inserting (someone may have typed).
-    fresh = TeamDoc.objects.get(id=doc.id)
-    new_text = insert_after_line(fresh.text, after, passage)
-    doc = save(fresh, base_version=fresh.version, text=new_text, user=None,
-               kind=TeamDocVersion.KIND_AI_INSERT, source_query=run, inserted_text=passage)
+    with transaction.atomic():
+        # Write first: this takes the lock on SQLite too, where select_for_update
+        # does nothing. Two teammates may have clicked while the model was writing.
+        TeamDoc.objects.filter(id=doc.id).update(updated_at=timezone.now())
+        # Re-read the latest text right before inserting (someone may have typed).
+        fresh = TeamDoc.objects.get(id=doc.id)
+        existing = runs_in_doc(fresh).get(run.id)
+        if existing is None:
+            new_text = insert_after_line(fresh.text, after, passage)
+            doc = save(fresh, base_version=fresh.version, text=new_text, user=None,
+                       kind=TeamDocVersion.KIND_AI_INSERT, source_query=run, inserted_text=passage,
+                       requested_by=user)
+    if existing is not None:
+        return _already_added(fresh, run, user, existing)
     if doc.session_id:
         memory.add(doc.session, TeammateLogEntry.KIND_DOC,
                    f"{user.username if user else 'someone'} had the AI add run #{run.id} to the doc: {passage}",
                    {"query_id": run.id, "user": user.username if user else None,
                     "after_line": after, "passage": passage, "doc_version": doc.version})
-    return doc, passage
+    return doc, passage, None
+
+
+def _already_added(doc: TeamDoc, run: Query, user, existing: TeamDocVersion):
+    """Someone clicked Add to doc on a finding that is already there: log the click, change nothing."""
+    if doc.session_id:
+        who = user.username if user else "someone"
+        by = existing.requested_by.username if existing.requested_by_id else None
+        memory.add(doc.session, TeammateLogEntry.KIND_DOC,
+                   f"{who} tried to add run #{run.id} to the doc; it was already there"
+                   f"{f' (added by {by})' if by else ''}",
+                   {"query_id": run.id, "user": user.username if user else None, "already_added": True,
+                    "added_by": by, "doc_version": existing.version})
+    return doc, existing.inserted_text, existing
 
 
 # ---------------------------------------------------------------------------
@@ -288,13 +353,14 @@ def tagged_spans(doc: TeamDoc) -> list[dict]:
     """Where AI-written or AI-copied passages sit in the doc now."""
     out = []
     rows = (doc.versions.filter(kind__in=[TeamDocVersion.KIND_AI_INSERT, TeamDocVersion.KIND_PASTE_AI])
-            .select_related("user").order_by("version"))
+            .select_related("user", "requested_by").order_by("version"))
     for v in rows:
         hit = _find(v.inserted_text, doc.text)
         out.append({
             "source_run": v.source_query_id,
             "how": "ai_insert" if v.kind == TeamDocVersion.KIND_AI_INSERT else "pasted_from_ai_run",
             "by": v.user.username if v.user_id else "AI",
+            "requested_by": v.requested_by.username if v.requested_by_id else None,
             "at": v.created_at.isoformat(),
             "doc_version": v.version,
             "passage": v.inserted_text,

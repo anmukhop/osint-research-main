@@ -593,7 +593,7 @@ class DocTests(TeammateBase):
         docs.save(doc, base_version=0, text="Part 1: hosts\n- www\nPart 2: people\n", user=self.alice)
         q = self.run_query()
         llm = FakeLLM({"after_line": 2, "text": "- mail (MX record, dns_lookup)"})
-        doc, passage = docs.add_run_to_doc(self.team, q, self.bob, llm)
+        doc, passage, _ = docs.add_run_to_doc(self.team, q, self.bob, llm)
         self.assertEqual(doc.text, "Part 1: hosts\n- www\n- mail (MX record, dns_lookup)\nPart 2: people\n")
         self.assertIn("1: Part 1: hosts", llm.calls[0]["messages"][0]["content"])
         self.assertIn("They need the mail server.", llm.calls[0]["messages"][0]["content"])
@@ -603,13 +603,50 @@ class DocTests(TeammateBase):
 
     def test_add_to_doc_falls_back_to_a_note_if_model_down(self):
         q = self.run_query()
-        doc, passage = docs.add_run_to_doc(self.team, q, self.bob, FakeLLM(RuntimeError("502")))
+        doc, passage, _ = docs.add_run_to_doc(self.team, q, self.bob, FakeLLM(RuntimeError("502")))
         self.assertIn("dns megacorpone.com", doc.text)
         self.assertIn("source: dns_lookup", doc.text)
 
+    def test_same_run_is_added_only_once(self):
+        q = self.run_query()
+        doc, first, existing = docs.add_run_to_doc(self.team, q, self.alice, FakeLLM({"after_line": -1, "text": "- mail (MX)"}))
+        self.assertIsNone(existing)
+        llm = FakeLLM({"after_line": -1, "text": "- the mail server, worded differently"})
+        doc, passage, existing = docs.add_run_to_doc(self.team, q, self.bob, llm)
+        self.assertEqual((doc.text, passage, existing.requested_by), ("- mail (MX)", first, self.alice))
+        self.assertEqual(llm.calls, [])
+        self.assertEqual(doc.versions.filter(kind="ai").count(), 1)
+        entry = self.fresh().log.filter(kind="doc").last()
+        self.assertEqual((entry.data["user"], entry.data["added_by"], entry.data["already_added"]), ("bob", "alice", True))
+
+    def test_two_clicks_at_the_same_moment_add_one_line(self):
+        q, test = self.run_query(), self
+
+        class SlowLLM(FakeLLM):
+            def create(self, **kwargs):  # alice's insert lands while bob's is being written
+                docs.add_run_to_doc(test.team, q, test.alice, FakeLLM({"after_line": -1, "text": "- alice's line"}))
+                return super().create(**kwargs)
+
+        doc, passage, existing = docs.add_run_to_doc(self.team, q, self.bob, SlowLLM({"after_line": -1, "text": "- bob's line"}))
+        self.assertEqual((doc.text, existing.requested_by), ("- alice's line", self.alice))
+
+    def test_deleted_finding_can_be_added_again(self):
+        q = self.run_query()
+        text = "- Mail server is mail.megacorpone.com (MX record, dns_lookup)"
+        doc, _, _ = docs.add_run_to_doc(self.team, q, self.alice, FakeLLM({"after_line": -1, "text": text}))
+        doc = docs.save(doc, base_version=doc.version, user=self.bob,
+                        text="Hosts\n- www.megacorpone.com (A record)\n- Registrar is Gandi (whois_lookup)\n" + text + " checked")
+        self.assertIn(q.id, docs.runs_in_doc(doc))   # edited around, still there
+        doc = docs.save(doc, base_version=doc.version, user=self.bob,
+                        text="Hosts\n- www.megacorpone.com (A record)\n- Registrar is Gandi (whois_lookup)\n")
+        self.assertEqual(docs.runs_in_doc(doc), {})
+        doc, _, existing = docs.add_run_to_doc(self.team, q, self.bob, FakeLLM({"after_line": -1, "text": text}))
+        self.assertIsNone(existing)
+        self.assertEqual(docs.runs_in_doc(doc)[q.id].requested_by, self.bob)
+
     def test_tagged_spans_follow_ai_text_after_edits(self):
         q = self.run_query()
-        doc, passage = docs.add_run_to_doc(self.team, q, self.bob, FakeLLM({"after_line": -1, "text": "- mail server: mail.megacorpone.com"}))
+        doc, passage, _ = docs.add_run_to_doc(self.team, q, self.bob, FakeLLM({"after_line": -1, "text": "- mail server: mail.megacorpone.com"}))
         doc = docs.save(doc, base_version=doc.version, text="Results\n" + doc.text + "\nmore notes", user=self.alice)
         spans = docs.tagged_spans(doc)
         self.assertEqual(len(spans), 1)
@@ -709,6 +746,48 @@ class ViewTests(TeammateBase):
             r = self.post(f"/teammate/banners/{b.id}/react/", {"action": "add_doc"}).json()
         self.assertEqual(r["passage"], "- mail.megacorpone.com (DNS)")
         self.assertEqual(self.client.get("/teammate/doc/").json()["text"], "- mail.megacorpone.com (DNS)")
+
+    def add(self, url, data=None, text="- mail.megacorpone.com (DNS)"):
+        with patch("researcher.services.llm_provider.get_provider",
+                   return_value=FakeLLM({"after_line": -1, "text": text})):
+            return self.post(url, data or {"action": "add_doc"}).json()
+
+    def test_teammate_sees_who_added_the_banner(self):
+        b = self.banner()
+        self.login(self.bob)
+        self.assertIsNone(self.client.get("/teammate/state/").json()["banner"]["added_by"])
+        self.login(self.alice)
+        r = self.add(f"/teammate/banners/{b.id}/react/")
+        self.assertEqual((r["already_added"], r["added_by"]), (False, "You"))
+        self.login(self.bob)
+        state = self.client.get("/teammate/state/").json()
+        self.assertEqual(state["banner"]["added_by"], "alice")
+        self.assertEqual(state["runs_in_doc"], {str(b.query_id): "alice"})
+        # A click sent before the page updated adds nothing and says so.
+        r = self.add(f"/teammate/banners/{b.id}/react/", text="- again")
+        self.assertEqual((r["already_added"], r["added_by"]), (True, "alice"))
+        self.assertEqual(self.client.get("/teammate/doc/").json()["text"], "- mail.megacorpone.com (DNS)")
+
+    def test_teammates_open_and_dismiss_are_not_shown(self):
+        b = self.banner()
+        for action in ("open", "dismiss"):
+            TeammateBannerReaction.objects.all().delete()
+            self.login(self.alice)
+            self.post(f"/teammate/banners/{b.id}/react/", {"action": action})
+            self.login(self.bob)
+            self.assertEqual(self.client.get("/teammate/state/").json()["banner"],
+                             {"id": b.id, "text": b.text, "query_id": b.query_id, "added_by": None})
+
+    def test_adding_from_the_opened_run_marks_the_banner_even_after_deleting(self):
+        b = self.banner()
+        self.login(self.alice)
+        self.assertFalse(self.add("/teammate/doc/add-run/", {"query_id": b.query_id})["already_added"])
+        self.assertTrue(self.add("/teammate/doc/add-run/", {"query_id": b.query_id})["already_added"])
+        self.login(self.bob)
+        self.assertEqual(self.client.get("/teammate/state/").json()["banner"]["added_by"], "alice")
+        self.post("/teammate/doc/", {"base_version": 1, "text": ""})
+        state = self.client.get("/teammate/state/").json()
+        self.assertEqual((state["runs_in_doc"], state["banner"]["added_by"]), ({}, "alice"))
 
     def test_react_rejects_old_and_bad_actions_and_other_teams(self):
         b = self.banner()

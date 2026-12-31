@@ -167,7 +167,30 @@ def _banner_for(session, user) -> dict | None:
     b = session.banners.filter(replaced_at__isnull=True).order_by("-created_at").first()
     if b is None or b.reactions.filter(user=user).exists():
         return None
-    return {"id": b.id, "text": b.text, "query_id": b.query_id}
+    return {"id": b.id, "text": b.text, "query_id": b.query_id, "added_by": _banner_added_by(b, user)}
+
+
+def _name_for(who, viewer) -> str:
+    if who is None:
+        return "Someone"
+    return "You" if who.id == viewer.id else who.username
+
+
+def _banner_added_by(banner, viewer) -> str | None:
+    """Who already added this banner's finding to the doc, or None. Once added it is
+    not offered on the banner again, even if the team deletes the text (Micah,
+    Dec 31). Teammates' Open and Dismiss clicks are never shown."""
+    click = (banner.reactions.filter(action=TeammateBannerReaction.ACTION_ADD_TO_DOC)
+             .select_related("user").order_by("id").first())
+    if click is not None:
+        return _name_for(click.user, viewer)
+    if banner.query_id is None:
+        return None
+    # Added from inside the opened run instead of from the banner.
+    row = (TeamDocVersion.objects.filter(doc__session_id=banner.session_id, source_query_id=banner.query_id,
+                                         kind=TeamDocVersion.KIND_AI_INSERT)
+           .select_related("requested_by").defer("text").order_by("id").first())
+    return _name_for(row.requested_by, viewer) if row else None
 
 
 def _json_body(request) -> dict:
@@ -207,6 +230,9 @@ def teammate_state(request):
         "queries": rows,
         "doc_id": doc.id,
         "doc_version": doc.version,
+        # Findings in the doc now, and who added each: greys out the opened run's button.
+        "runs_in_doc": {str(run_id): _name_for(v.requested_by, request.user)
+                        for run_id, v in docs.runs_in_doc(doc).items()},
     })
 
 
@@ -232,9 +258,14 @@ def teammate_react(request, banner_id: int):
     if action == TeammateBannerReaction.ACTION_OPEN and banner.query_id:
         _log_open(request.user, banner.query, AiRunOpen.SOURCE_BANNER, banner=banner)
     if action == TeammateBannerReaction.ACTION_ADD_TO_DOC and banner.query_id:
-        doc, passage = docs.add_run_to_doc(team, banner.query, request.user)
-        out.update({"doc_version": doc.version, "passage": passage})
+        out.update(_add_run(team, banner.query, request.user))
     return JsonResponse(out)
+
+
+def _add_run(team, query, user) -> dict:
+    doc, passage, existing = docs.add_run_to_doc(team, query, user)
+    return {"doc_version": doc.version, "passage": passage, "already_added": existing is not None,
+            "added_by": _name_for(existing.requested_by if existing else user, user)}
 
 
 def _log_open(user, query, source: str, banner=None) -> AiRunOpen | None:
@@ -309,5 +340,4 @@ def teammate_doc_add_run(request):
     q = Query.objects.filter(id=_json_body(request).get("query_id"), team=team).first()
     if q is None or q.teammate_session_id is None:
         return JsonResponse({"error": "Only the AI teammate's runs can be added this way"}, status=400)
-    doc, passage = docs.add_run_to_doc(team, q, request.user)
-    return JsonResponse({"ok": True, "doc_version": doc.version, "passage": passage})
+    return JsonResponse({"ok": True, **_add_run(team, q, request.user)})
